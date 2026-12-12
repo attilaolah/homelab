@@ -175,5 +175,5 @@ role `cryptfs-<host>`, reads `/v1/cryptfs/data/<host>/key`, and immediately
 revokes the short-lived client token. It iterates across all configured OpenBao
 cluster members (`hoya`, `inga`, and `iris`) so the encrypted filesystem can
 still initialize and mount when individual Raft nodes are unreachable or
-sealed. Future secret consumers (such as Caddy) should order themselves after
+sealed. Future secret consumers should order themselves after
 `var-lib-cryptfs.mount` via `RequiresMountsFor = [ "/var/lib/cryptfs" ]`.
