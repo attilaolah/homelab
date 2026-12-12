@@ -20,13 +20,17 @@
     machineData.machines;
   disabled.enable = lib.mkForce false;
 in {
-  options.homelab.lan.ip4 = lib.mkOption {
-    type = lib.types.str;
-    description = "Primary LAN IPv4 address for this machine.";
-  };
-  options.homelab.acme.hosts = lib.mkOption {
-    type = lib.types.attrsOf lib.types.str;
-    description = "ACME endpoint hostnames mapped to machine names.";
+  imports = [./tailscale.nix];
+
+  options.homelab = {
+    lan.ip4 = lib.mkOption {
+      type = lib.types.str;
+      description = "Primary LAN IPv4 address for this machine.";
+    };
+    acme.hosts = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      description = "ACME endpoint hostnames mapped to machine names.";
+    };
   };
 
   config = {
