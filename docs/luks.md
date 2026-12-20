@@ -168,7 +168,7 @@ ssh -p 2222 root@<machine-ip>
 2. **Validate configuration locally:**
    - Format and lint changed files (`alejandra`, `prettier`, `shellcheck`).
    - Verify the NixOS configuration for `acer` evaluates and builds cleanly
-     (`nix build .#nixosConfigurations.acer.config.system.build.toplevel`).
+     (`rom build .#nixosConfigurations.acer.config.system.build.toplevel`).
 3. **Generate and verify Clan secrets for `acer`:**
    - Run `clan vars generate acer`.
    - Verify `vars/per-machine/acer/luks/passphrase` does **not** include `acer`
@@ -177,9 +177,9 @@ ssh -p 2222 root@<machine-ip>
      exists.
    - Commit the generated vars and config changes before wiping the disk.
 4. **Wipe and reinstall `acer`:**
-   - Standard `kexec` hangs on `acer`'s coreboot firmware, so boot into the
-     GRUB-staged RAM installer instead (no physical USB required; also reusable
-     for `sida` and other hosts where `kexec` fails):
+   - Always use the GRUB-staged RAM installer rather than `kexec` (upstream
+     `kexec` hangs across multiple cluster hosts, including both coreboot and
+     legacy BIOS machines):
      ```sh
      boot-ram-installer acer
      ```
@@ -202,6 +202,8 @@ ssh -p 2222 root@<machine-ip>
        `allow_discards`.
      - `luks/passphrase` is absent from `/run/secrets` and `/var/lib/sops-nix`.
      - Core services (`sshd`, `tailscaled`) are healthy.
+     - Remove the stale offline Tailscale node in the Tailscale Admin Console
+       and rename `<host>-1` back to `<host>`.
    - Reboot `acer` once more and verify manual `ssh -p 2222 root@192.168.1.122`
      unlock works as well.
 
