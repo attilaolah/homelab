@@ -68,6 +68,7 @@ Operational docs:
 - [PKI onboarding](docs/pki.md)
 - [OpenBao topology and operations](docs/openbao.md)
 - [Tailscale onboarding](docs/tailscale.md)
+- [TODO & post-LUKS rotation checklist](docs/todo.md)
 
 ## 💡 Inspiration
 

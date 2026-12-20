@@ -1,0 +1,72 @@
+# TODO
+
+Follow-up security rotations and cleanup items after migrating the initial 10
+hosts to LUKS2 full-disk encryption.
+
+## Post-LUKS secret rotation
+
+The initial 10 hosts (`acer`, `aloe`, `aria`, `hoya`, `ilex`, `inga`, `iris`,
+`rosa`, `sida`, `unio`) previously stored their SOPS machine age private key
+(`/var/lib/sops-nix/key.txt`) in cleartext on unencrypted disks that were
+repartitioned without shredding. Runtime secrets themselves (`openssh`,
+`user-password-root`, `tailscale`, etc.) are decrypted into RAM (`/run/secrets`),
+not written to disk—however, because the encrypted SOPS ciphertexts are stored
+in git and `/nix/store`, recovering an old `/var/lib/sops-nix/key.txt` from
+unshredded blocks would allow decrypting any secret ever encrypted to that
+machine's age key.
+
+Rotate the **machine age keys first**, then rotate every secret that was
+encrypted to them (`luks/passphrase` and `openssh-ca` use `deploy = false` and
+were never encrypted to any machine key, so they do not need rotation):
+
+- [ ] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
+  - Rotate each migrated machine's `/var/lib/sops-nix/key.txt` age keypair
+    first, re-encrypt per-machine and shared secrets for the new recipients,
+    deploy the new keys onto the LUKS-encrypted disks, and remove the old keys.
+  - Note upstream Clan tracking for post-quantum hybrid age keys before
+    migrating backends or adding new machines:
+    - [clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338) —
+      post-quantum hybrid age keys (open PR)
+    - [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483) —
+      conflict between new post-quantum and legacy machine keys (open issue)
+
+- [ ] **2. Root passwords (`user-password-root`)**
+  - Regenerate for all 10 migrated hosts:
+    ```sh
+    clan vars generate --regenerate --generator user-password-root
+    ```
+  - Deploy with `clan m update --build-host localhost`.
+
+- [ ] **3. SSH host keys (`openssh` and `openssh-cert`)**
+  - Regenerate host keys (automatically re-signs `openssh-cert` using
+    `openssh-ca`, which has `deploy = false` and was never encrypted to any
+    machine key):
+    ```sh
+    clan vars generate --regenerate --generator openssh
+    ```
+  - Deploy with `clan m update --build-host localhost` and prune stale entries
+    from `~/.ssh/known_hosts` if needed.
+
+- [ ] **4. Shared Tailscale auth key (and any other secrets previously encrypted
+      to these machines)**
+  - Revoke or rotate the pre-LUKS reusable Tailscale auth key once all nodes are
+    re-enrolled (note: `tpm/ca.key` is TPM-wrapped so the age key alone cannot
+    unwrap it, and legacy OpenBao/ACME secrets will be dropped once retired).
+
+## Future upgrades
+
+- [ ] **Post-quantum hybrid SSH CA and host keys (`mldsa44-ed25519`)**
+  - OpenSSH 10.6p2 supports `mldsa44-ed25519` CA keys, host keys, and
+    certificates (and already uses `mlkem768x25519-sha256` key exchange by
+    default), but `clan-core`'s `sshd` service currently hardcodes `ed25519` for
+    `openssh-ca`, `openssh`, and `openssh-cert` and has no open issue or PR yet
+    on `git.clan.lol/clan/clan-core`.
+  - Upgrade both `openssh-ca` (currently `ssh-ed25519`) and per-host keys/certs
+    once upstream supports it (or open an upstream feature request/PR).
+
+- [ ] **Remaining cluster rollout & stack simplification**
+  - Onboard the remaining 10–12 hosts directly onto LUKS.
+  - Roll out Clevis + temporary Tang, then in-cluster Shamir-shared Tang (see
+    [LUKS full-disk encryption](luks.md)).
+  - Remove unused legacy components (`gocryptfs`, OpenBao, ACME/Lego, TPM 1.2
+    PKI) once replaced by Clan PKI.
