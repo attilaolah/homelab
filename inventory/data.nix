@@ -25,7 +25,6 @@ let
     # Only machines with no TPM hardware should be added here.
     # Machines with TPM hardware will already provision a certificate using the local intermediate CA.
     acme_client = [
-      "ilex"
       "sida"
     ];
     # Machines currently being bootstrapped into the "acme_client" tag.
@@ -35,7 +34,6 @@ let
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [
-      "ilex"
     ];
     # Laptops that require special config to keep them awake when the lid is closed.
     laptop = [
@@ -48,6 +46,7 @@ let
       "acer"
       "aloe"
       "aria"
+      "ilex"
       "rosa"
       "unio"
     ];
@@ -59,7 +58,6 @@ let
     ];
     # Machines that authenticate to the OpenBao API with generic mTLS identities.
     openbao_client = [
-      "ilex"
     ];
     # Machines with TPM 1.2 hardware (now considered legacy).
     # These will have an intermediate CA and can issue short-lived leaf certificates.
