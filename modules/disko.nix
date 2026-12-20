@@ -2,7 +2,12 @@
   device,
   main,
   luks ? false,
-}: {config, ...}: let
+  pbkdfMemory ? null,
+}: {
+  config,
+  lib,
+  ...
+}: let
   btrfsRoot = {
     type = "btrfs";
     extraArgs = [
@@ -65,12 +70,17 @@ in {
                   type = "luks";
                   name = "cryptroot";
                   passwordFile = config.clan.core.vars.generators.luks.files.passphrase.path;
-                  extraFormatArgs = [
-                    "--type"
-                    "luks2"
-                    "--pbkdf"
-                    "argon2id"
-                  ];
+                  extraFormatArgs =
+                    [
+                      "--type"
+                      "luks2"
+                      "--pbkdf"
+                      "argon2id"
+                    ]
+                    ++ lib.optionals (pbkdfMemory != null) [
+                      "--pbkdf-memory"
+                      (toString pbkdfMemory)
+                    ];
                   settings = {
                     allowDiscards = true;
                   };
