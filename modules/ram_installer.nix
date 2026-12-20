@@ -10,6 +10,7 @@
       "${nixpkgs}/nixos/modules/installer/netboot/netboot.nix"
       "${nixpkgs}/nixos/modules/profiles/minimal.nix"
       "${nixpkgs}/nixos/modules/installer/scan/not-detected.nix"
+      ./tags/laptop.nix
       ({
         lib,
         pkgs,
