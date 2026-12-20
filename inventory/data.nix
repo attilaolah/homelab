@@ -48,12 +48,12 @@ let
       "hoya"
       "ilex"
       "inga"
+      "iris"
       "rosa"
       "unio"
     ];
     # OpenBao Raft servers. These machines run the service and operator command.
     openbao = [
-      "iris"
     ];
     # Machines that authenticate to the OpenBao API with generic mTLS identities.
     openbao_client = [
