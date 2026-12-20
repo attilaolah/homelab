@@ -30,6 +30,13 @@
         documentation.enable = lib.mkForce false;
         hardware = {
           enableRedistributableFirmware = false;
+          firmware = [
+            (pkgs.runCommand "ram-installer-nic-firmware" {} ''
+              mkdir -p "$out/lib/firmware"
+              cp -a ${pkgs.linux-firmware}/lib/firmware/rtl_nic "$out/lib/firmware/"
+              cp -a ${pkgs.linux-firmware}/lib/firmware/tigon "$out/lib/firmware/"
+            '')
+          ];
           graphics = disabled;
         };
         fonts.fontconfig = disabled;
