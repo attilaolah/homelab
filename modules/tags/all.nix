@@ -20,7 +20,10 @@
     machineData.machines;
   disabled.enable = lib.mkForce false;
 in {
-  imports = [./tailscale.nix];
+  imports = [
+    ./luks.nix
+    ./tailscale.nix
+  ];
 
   options.homelab = {
     lan.ip4 = lib.mkOption {
@@ -54,22 +57,6 @@ in {
           domain = config.networking.domain;
           keyFile = key;
         };
-      };
-
-      luks = {
-        files.passphrase = {
-          secret = true;
-          deploy = false;
-          neededFor = "partitioning";
-        };
-        runtimeInputs = with pkgs; [
-          coreutils
-          xkcdpass
-        ];
-        script = ''
-          xkcdpass --numwords 8 --delimiter - --count 1 |
-            tr -d "\n" > "$out/passphrase"
-        '';
       };
     };
 

@@ -1,7 +1,6 @@
 {
   device,
   main,
-  luks ? false,
   pbkdfMemory ? null,
 }: {
   config,
@@ -64,29 +63,26 @@ in {
             };
             root = {
               size = "100%";
-              content =
-                if luks
-                then {
-                  type = "luks";
-                  name = "cryptroot";
-                  passwordFile = config.clan.core.vars.generators.luks.files.passphrase.path;
-                  extraFormatArgs =
-                    [
-                      "--type"
-                      "luks2"
-                      "--pbkdf"
-                      "argon2id"
-                    ]
-                    ++ lib.optionals (pbkdfMemory != null) [
-                      "--pbkdf-memory"
-                      (toString pbkdfMemory)
-                    ];
-                  settings = {
-                    allowDiscards = true;
-                  };
-                  content = btrfsRoot;
-                }
-                else btrfsRoot;
+              content = {
+                type = "luks";
+                name = "cryptroot";
+                passwordFile = config.clan.core.vars.generators.luks.files.passphrase.path;
+                extraFormatArgs =
+                  [
+                    "--type"
+                    "luks2"
+                    "--pbkdf"
+                    "argon2id"
+                  ]
+                  ++ lib.optionals (pbkdfMemory != null) [
+                    "--pbkdf-memory"
+                    (toString pbkdfMemory)
+                  ];
+                settings = {
+                  allowDiscards = true;
+                };
+                content = btrfsRoot;
+              };
             };
           };
         };

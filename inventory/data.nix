@@ -39,19 +39,6 @@ let
       "rosa"
       "sida"
     ];
-    # Machines with LUKS-encrypted root filesystems unlocked via initrd SSH (and later Clevis/Tang).
-    luks = [
-      "acer"
-      "aloe"
-      "aria"
-      "hoya"
-      "ilex"
-      "inga"
-      "iris"
-      "rosa"
-      "sida"
-      "unio"
-    ];
     # OpenBao Raft servers. These machines run the service and operator command.
     openbao = [
     ];

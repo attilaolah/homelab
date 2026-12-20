@@ -39,9 +39,8 @@ adding the next:
 
 ### Disk layout (`modules/disko.nix`)
 
-To support converting hosts one at a time, `modules/disko.nix` accepts an
-optional `luks ? false` flag (defaulting to `false` so unconverted hosts remain
-unchanged). When `luks = true`:
+All cluster hosts use LUKS2-encrypted root partitions via `modules/disko.nix`
+(with an optional `pbkdfMemory` override for low-RAM machines):
 
 - `ESP` (`500M`, `EF00`, `vfat`, `/boot`) and `boot` (`1M`, `EF02`, GRUB MBR)
   remain unencrypted so GRUB loads the kernel and initrd without a local console
@@ -54,10 +53,10 @@ unchanged). When `luks = true`:
   formatting only. `settings.keyFile` is intentionally unset so stage-1 always
   prompts via systemd ask-password at boot.
 
-### Secrets and keys (`modules/tags/luks/`)
+### Secrets and keys (`modules/tags/luks.nix`)
 
-Machines opting into LUKS are added to `tags.luks` in `inventory/data.nix`,
-which automatically imports `modules/tags/luks/`:
+`modules/tags/all.nix` unconditionally imports `modules/tags/luks.nix` for every
+machine in the cluster:
 
 - **LUKS passphrase (`luks/passphrase`):**
   - Generated locally with
@@ -89,7 +88,7 @@ which automatically imports `modules/tags/luks/`:
 
 ### Initrd networking and SSH
 
-`modules/tags/luks/` configures systemd stage-1 networking and SSH:
+`modules/tags/luks.nix` configures systemd stage-1 networking and SSH:
 
 - `boot.initrd.network.flushBeforeStage2 = true` so stage-2 `systemd-networkd`
   starts cleanly (including IPv6 and mDNS).
@@ -217,7 +216,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 
 Once Phase 1 is verified on `acer`:
 
-1. Enable Clevis askpass in `modules/tags/luks/`:
+1. Enable Clevis askpass in `modules/tags/luks.nix`:
    ```nix
    boot.initrd.clevisLuksAskpass = {
      enable = true;
