@@ -4,6 +4,15 @@
   ...
 }: {
   imports = [../../modules/firmware.nix];
+
+  boot.initrd.availableKernelModules = [
+    "asix"
+    "ax88179_178a"
+    "ax88796b"
+    "ehci_pci"
+    "uhci_hcd"
+  ];
+
   firmware = {
     file = ./firmware.txt;
     src = [pkgs.linux-firmware pkgs.b43Firmware_6_30_163_46];
