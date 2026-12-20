@@ -25,7 +25,6 @@ let
     # Only machines with no TPM hardware should be added here.
     # Machines with TPM hardware will already provision a certificate using the local intermediate CA.
     acme_client = [
-      "aloe"
       "aria"
       "ilex"
       "sida"
@@ -50,6 +49,7 @@ let
     # Machines with LUKS-encrypted root filesystems unlocked via initrd SSH (and later Clevis/Tang).
     luks = [
       "acer"
+      "aloe"
       "rosa"
     ];
     # OpenBao Raft servers. These machines run the service and operator command.
