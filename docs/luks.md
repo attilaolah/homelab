@@ -11,10 +11,12 @@ adding the next:
 1. **LUKS2 + initrd SSH unlock (`acer` first).** Re-partition a single host with
    Disko so its root partition is LUKS2-encrypted (leaving the FAT32 ESP `/boot`
    unencrypted). Boot into systemd stage-1 with the host's wired NIC driver,
-   DHCPv4 networking, and an initrd OpenSSH server on port `2222` locked down
-   with `ForceCommand /bin/systemd-tty-ask-password-agent --watch`. Unlock
-   remotely using a local `unlock-host <machine>` helper (or manual
-   `ssh -p 2222`) backed by a non-deployed Clan passphrase secret.
+   DHCPv4 networking, and an initrd OpenSSH server on port `2222` (with
+   `DisableForwarding yes`, leaving interactive shell access available for
+   remote stage-1 debugging). Unlock remotely using a local
+   `unlock-host <machine>` helper (which runs
+   `systemd-tty-ask-password-agent --watch` over SSH) or manual `ssh -p 2222`
+   backed by a non-deployed Clan passphrase secret.
 2. **Clevis + temporary workstation Tang (`acer`).** Enable
    `boot.initrd.clevisLuksAskpass` with `useTang = true` (matching the
    workstation `home` configuration), bind `acer`'s LUKS2 header to an on-demand
@@ -107,8 +109,10 @@ which automatically imports `modules/tags/luks/`:
   - `extraConfig`:
     ```text
     DisableForwarding yes
-    ForceCommand /bin/systemd-tty-ask-password-agent --watch
     ```
+    (`ForceCommand` is intentionally omitted so an operator can still open a
+    stage-1 shell over port `2222` to inspect `journalctl` or block devices if
+    boot stalls before the passphrase prompt.)
 - Per-machine NIC kernel modules live in each machine's `configuration.nix` via
   `boot.initrd.availableKernelModules` to keep initrds minimal.
 
@@ -124,15 +128,16 @@ Exposed as a package and included in `devShells.default` via
 3. Decrypts `luks/passphrase` locally with
    `clan vars get <machine> luks/passphrase` in memory (never written to disk or
    passed as a CLI argument).
-4. Opens a PTY to `ssh -tt -p 2222 root@<ip>`, waits for the
-   `systemd-tty-ask-password-agent` prompt, sends the passphrase, and waits for
-   the initrd SSH session to close as stage-1 switches root.
+4. Opens a PTY to
+   `ssh -tt -p 2222 root@<ip> 'exec /bin/systemd-tty-ask-password-agent --watch'`,
+   waits for the `systemd-tty-ask-password-agent` prompt, sends the passphrase,
+   and waits for the initrd SSH session to close as stage-1 switches root.
 
 Manual fallback if `unlock-host` is unavailable:
 
 ```sh
 clan vars get <machine> luks/passphrase
-ssh -p 2222 root@<machine-ip>
+ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 ```
 
 ## Converting `acer` (Phase 1)
@@ -204,7 +209,8 @@ ssh -p 2222 root@<machine-ip>
      - Core services (`sshd`, `tailscaled`) are healthy.
      - Remove the stale offline Tailscale node in the Tailscale Admin Console
        and rename `<host>-1` back to `<host>`.
-   - Reboot `acer` once more and verify manual `ssh -p 2222 root@192.168.1.122`
+   - Reboot `acer` once more and verify manual
+     `ssh -tt -p 2222 root@192.168.1.122 /bin/systemd-tty-ask-password-agent --watch`
      unlock works as well.
 
 ## Preparing for Phase 2 (Clevis + temporary Tang)

@@ -13,6 +13,7 @@ from enum import IntEnum, auto
 import pexpect
 
 SSH_PORT = 2222
+REMOTE_UNLOCK_COMMAND = "exec /bin/systemd-tty-ask-password-agent --watch"
 CONNECT_TIMEOUT = timedelta(seconds=10)
 PROMPT_TIMEOUT = timedelta(seconds=30)
 SSH_DISCONNECT_EXIT_CODE = 255
@@ -96,6 +97,7 @@ def _build_ssh_args(ip: str, known_hosts: str) -> list[str]:
         "-o",
         f"ConnectTimeout={int(CONNECT_TIMEOUT.total_seconds())}",
         f"root@{ip}",
+        REMOTE_UNLOCK_COMMAND,
     ]
 
 

@@ -39,7 +39,6 @@
         ];
         extraConfig = ''
           DisableForwarding yes
-          ForceCommand /bin/systemd-tty-ask-password-agent --watch
         '';
       };
     };
