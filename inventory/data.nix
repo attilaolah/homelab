@@ -19,7 +19,6 @@ let
     # Machines running the Smallstep ACME server.
     # Only machines with TPM 1.2 hardware can be added here.
     acme = [
-      "hoya"
     ];
     # Machines running the Lego ACME client.
     # Only machines with no TPM hardware should be added here.
@@ -46,13 +45,13 @@ let
       "acer"
       "aloe"
       "aria"
+      "hoya"
       "ilex"
       "rosa"
       "unio"
     ];
     # OpenBao Raft servers. These machines run the service and operator command.
     openbao = [
-      "hoya"
       "inga"
       "iris"
     ];
