@@ -1,10 +1,13 @@
 {
   imports = [../../modules/firmware.nix];
 
-  boot.initrd.availableKernelModules = [
-    "broadcom"
-    "tg3"
-  ];
+  boot = {
+    extraModprobeConfig = "softdep tg3 pre: broadcom";
+    initrd.availableKernelModules = [
+      "broadcom"
+      "tg3"
+    ];
+  };
 
   firmware.file = ./firmware.txt;
 }
