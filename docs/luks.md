@@ -147,10 +147,10 @@ ssh -p 2222 root@<machine-ip>
 - **Watchdog:** `modules/tags/watchdog.nix` only sets stage-2
   `systemd.settings.Manager.RuntimeWatchdogSec`, so the watchdog does not fire
   while waiting in initrd for unlock.
-- **Tags and state:** Service tags (`acme`, `tpm12`) are removed from `acer`
-  for now, keeping only hardware tags (`laptop`, `watchdog`) plus `luks`.
-  Existing Clan vars (`openssh`, SOPS age key, shared Tailscale auth key) are
-  restored automatically on install.
+- **Tags and state:** The `acme` service tag is removed from `acer` for now,
+  keeping hardware tags (`laptop`, `tpm12`, `watchdog`) plus `luks`. Existing
+  Clan vars (`openssh`, SOPS age key, `tpm/ca.{key,crt}`, shared Tailscale auth
+  key) are restored automatically on install.
 
 ### Step-by-step procedure
 
@@ -161,8 +161,8 @@ ssh -p 2222 root@<machine-ip>
      that the machine's Disko root partition is LUKS-encrypted.
    - Enable `luks = true` in `machines/acer/disko.nix`, add `ax88179_178a` and
      `xhci_pci` to `boot.initrd.availableKernelModules` in
-     `machines/acer/configuration.nix`, remove `acer` from `tags.acme` and
-     `tags.tpm12`, and add `"acer"` to `tags.luks` in `inventory/data.nix`.
+     `machines/acer/configuration.nix`, remove `acer` from `tags.acme`, and add
+     `"acer"` to `tags.luks` in `inventory/data.nix`.
    - Add `overlays/unlock_host/` and wire `unlock-host` into `flake.nix`
      (`overlays`, `packages`, and `devShells.default`).
 2. **Validate configuration locally:**
@@ -177,10 +177,23 @@ ssh -p 2222 root@<machine-ip>
      exists.
    - Commit the generated vars and config changes before wiping the disk.
 4. **Wipe and reinstall `acer`:**
-   - Run `clan machines install acer --build-on local`.
-   - If kexec over the USB NIC ever stalls on coreboot, fall back to booting a
-     NixOS/Clan installer USB and running
-     `clan machines install acer --target-host root@<installer-ip> --phases disko,install,reboot --build-on local`.
+   - Standard `kexec` hangs on `acer`'s coreboot firmware, so boot into the
+     GRUB-staged RAM installer instead (no physical USB required; also reusable
+     for `sida` and other hosts where `kexec` fails):
+     ```sh
+     boot-ram-installer acer
+     ```
+     This copies the minimal `ram-installer` kernel and squashfs initrd to
+     `acer:/boot/ram-installer/`, appends a GRUB menuentry, schedules a
+     one-shot `grub-reboot` (`next_entry`), and reboots `acer` into RAM with
+     its disk unmounted. (If anything fails, power-cycling boots back into the
+     normal OS.)
+   - Once `acer` is up in RAM
+     (`ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@192.168.1.122 hostname`
+     prints `ram-installer`), run the install skipping `kexec`:
+     ```sh
+     clan machines install acer --phases disko,install,reboot --build-on local
+     ```
 5. **Unlock and verify:**
    - After reboot, `acer` stops in initrd listening on `192.168.1.122:2222`.
    - Run `unlock-host acer` and confirm it unlocks and boots into stage-2.

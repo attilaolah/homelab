@@ -23,10 +23,13 @@
     domain = (import ./clan.nix).meta.domain;
     intermediateCaExt = builtins.toString ./modules/tags/tpm12/templates/intermediate_ca.ext;
     machineData = import ./inventory/data.nix;
+    authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
+    ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys nixpkgs;};
 
     overlays = [
       (import ./overlays/acme_db_seal {inherit clan-core;})
       (import ./overlays/acme_provision {inherit clan-core domain machineData;})
+      (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
       (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
@@ -53,15 +56,25 @@
 
     packages =
       forAllSystems
-      (system: {
-        inherit
-          (pkgsForSystem system)
-          acme-db-seal
-          acme-provision
-          tpm-tls-sign
-          unlock-host
-          ;
-      });
+      (system: let
+        pkgs = pkgsForSystem system;
+      in
+        {
+          inherit
+            (pkgs)
+            acme-db-seal
+            acme-provision
+            tpm-tls-sign
+            unlock-host
+            ;
+        }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          inherit
+            (pkgs)
+            boot-ram-installer
+            ram-installer
+            ;
+        });
 
     # Add the Clan cli tool to the dev shell.
     # Use "nix develop" to enter the dev shell.
@@ -90,6 +103,9 @@
               acme-provision
               tpm-tls-sign
               unlock-host
+            ])
+            ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [
+              boot-ram-installer
             ]);
         };
       });

@@ -66,6 +66,7 @@ let
     # Machines with TPM 1.2 hardware (now considered legacy).
     # These will have an intermediate CA and can issue short-lived leaf certificates.
     tpm12 = [
+      "acer"
       "hoya"
       "inga"
       "iris"
