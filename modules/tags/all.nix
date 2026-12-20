@@ -37,21 +37,39 @@ in {
     homelab.acme.hosts = acmeHosts;
     homelab.lan.ip4 = machineData.machines.${config.networking.hostName}.ip;
 
-    clan.core.vars.generators.${cagen} = {
-      share = true;
-      files.${key} = {
-        secret = true;
-        deploy = false;
+    clan.core.vars.generators = {
+      ${cagen} = {
+        share = true;
+        files.${key} = {
+          secret = true;
+          deploy = false;
+        };
+        files.${crt} = {
+          secret = false;
+          deploy = false;
+        };
+        runtimeInputs = with pkgs; [step-cli];
+        script = template ./tls_ca_generate.sh {
+          certificateFile = crt;
+          domain = config.networking.domain;
+          keyFile = key;
+        };
       };
-      files.${crt} = {
-        secret = false;
-        deploy = false;
-      };
-      runtimeInputs = with pkgs; [step-cli];
-      script = template ./tls_ca_generate.sh {
-        certificateFile = crt;
-        domain = config.networking.domain;
-        keyFile = key;
+
+      luks = {
+        files.passphrase = {
+          secret = true;
+          deploy = false;
+          neededFor = "partitioning";
+        };
+        runtimeInputs = with pkgs; [
+          coreutils
+          xkcdpass
+        ];
+        script = ''
+          xkcdpass --numwords 8 --delimiter - --count 1 |
+            tr -d "\n" > "$out/passphrase"
+        '';
       };
     };
 

@@ -10,40 +10,22 @@
     }
   ];
 
-  clan.core.vars.generators = {
-    luks = {
-      files.passphrase = {
+  clan.core.vars.generators.initrd-ssh = {
+    files = {
+      ssh_host_mldsa44_ed25519_key = {
         secret = true;
+        deploy = true;
+        neededFor = "activation";
+      };
+      "ssh_host_mldsa44_ed25519_key.pub" = {
+        secret = false;
         deploy = false;
-        neededFor = "partitioning";
       };
-      runtimeInputs = with pkgs; [
-        coreutils
-        xkcdpass
-      ];
-      script = ''
-        xkcdpass --numwords 8 --delimiter - --count 1 |
-          tr -d "\n" > "$out/passphrase"
-      '';
     };
-
-    initrd-ssh = {
-      files = {
-        ssh_host_mldsa44_ed25519_key = {
-          secret = true;
-          deploy = true;
-          neededFor = "activation";
-        };
-        "ssh_host_mldsa44_ed25519_key.pub" = {
-          secret = false;
-          deploy = false;
-        };
-      };
-      runtimeInputs = [pkgs.openssh];
-      script = ''
-        ssh-keygen -t mldsa44-ed25519 -N "" -C "" -f "$out/ssh_host_mldsa44_ed25519_key"
-      '';
-    };
+    runtimeInputs = [pkgs.openssh];
+    script = ''
+      ssh-keygen -t mldsa44-ed25519 -N "" -C "" -f "$out/ssh_host_mldsa44_ed25519_key"
+    '';
   };
 
   boot.initrd = {
