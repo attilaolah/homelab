@@ -28,7 +28,6 @@ let
       "aria"
       "ilex"
       "sida"
-      "unio"
     ];
     # Machines currently being bootstrapped into the "acme_client" tag.
     # The workflow is: add to acme_client_bootstrap, deploy, add to acme_client, provision, deploy.
@@ -51,6 +50,7 @@ let
       "acer"
       "aloe"
       "rosa"
+      "unio"
     ];
     # OpenBao Raft servers. These machines run the service and operator command.
     openbao = [
