@@ -64,6 +64,7 @@ Without `direnv`, one would need to manually run `nix flake develop` to enter th
 Operational docs:
 
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)
+- [LUKS full-disk encryption](docs/luks.md)
 - [PKI onboarding](docs/pki.md)
 - [OpenBao topology and operations](docs/openbao.md)
 - [Tailscale onboarding](docs/tailscale.md)

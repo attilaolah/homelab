@@ -1,7 +1,33 @@
 {
   device,
   main,
-}: {
+  luks ? false,
+}: {config, ...}: let
+  btrfsRoot = {
+    type = "btrfs";
+    extraArgs = [
+      "--force"
+      "--label root"
+    ];
+    subvolumes = {
+      "@root" = {
+        mountpoint = "/";
+        mountOptions = [];
+      };
+      "@nix" = {
+        mountpoint = "/nix";
+        mountOptions = [
+          "compress=zstd"
+          "noatime"
+        ];
+      };
+      "@home" = {
+        mountpoint = "/home";
+        mountOptions = ["compress=zstd"];
+      };
+    };
+  };
+in {
   boot.loader.grub = {
     efiInstallAsRemovable = true;
     efiSupport = true;
@@ -33,30 +59,24 @@
             };
             root = {
               size = "100%";
-              content = {
-                type = "btrfs";
-                extraArgs = [
-                  "--force"
-                  "--label root"
-                ];
-                subvolumes = {
-                  "@root" = {
-                    mountpoint = "/";
-                    mountOptions = [];
+              content =
+                if luks
+                then {
+                  type = "luks";
+                  name = "cryptroot";
+                  passwordFile = config.clan.core.vars.generators.luks.files.passphrase.path;
+                  extraFormatArgs = [
+                    "--type"
+                    "luks2"
+                    "--pbkdf"
+                    "argon2id"
+                  ];
+                  settings = {
+                    allowDiscards = true;
                   };
-                  "@nix" = {
-                    mountpoint = "/nix";
-                    mountOptions = [
-                      "compress=zstd"
-                      "noatime"
-                    ];
-                  };
-                  "@home" = {
-                    mountpoint = "/home";
-                    mountOptions = ["compress=zstd"];
-                  };
-                };
-              };
+                  content = btrfsRoot;
+                }
+                else btrfsRoot;
             };
           };
         };

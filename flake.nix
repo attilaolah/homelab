@@ -28,6 +28,7 @@
       (import ./overlays/acme_db_seal {inherit clan-core;})
       (import ./overlays/acme_provision {inherit clan-core domain machineData;})
       (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt;})
+      (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
 
     forAllSystems = nixpkgs.lib.genAttrs [
@@ -58,6 +59,7 @@
           acme-db-seal
           acme-provision
           tpm-tls-sign
+          unlock-host
           ;
       });
 
@@ -75,6 +77,7 @@
               acme-db-seal
               acme-provision
               tpm-tls-sign
+              unlock-host
             ]);
         };
       });
