@@ -16,7 +16,7 @@ in {
         gitMinimal
         jq
         openssh
-        (python3.withPackages (ps:
+        (python315.withPackages (ps:
           with ps; [
             pexpect
           ]))
