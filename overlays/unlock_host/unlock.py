@@ -1,33 +1,88 @@
-#!/usr/bin/env python3
+"""Unlock a LUKS root volume over initrd SSH.
 
-import errno
-import os
-import pty
-import select
-import subprocess
+SPDX-FileCopyrightText: 2026 Attila Oláh
+SPDX-License-Identifier: MIT OR Apache-2.0
+"""
+
+import argparse
+import re
 import sys
-import time
+from datetime import timedelta
+from enum import IntEnum, auto
+
+import pexpect
+
+SSH_PORT = 2222
+CONNECT_TIMEOUT = timedelta(seconds=10)
+PROMPT_TIMEOUT = timedelta(seconds=30)
+SSH_DISCONNECT_EXIT_CODE = 255
+SUCCESS_EXIT_CODES = frozenset({0, SSH_DISCONNECT_EXIT_CODE})
+
+KEY_PROMPT = re.compile(rb"enter passphrase for key", re.IGNORECASE)
+LUKS_PROMPT = re.compile(rb"passphrase[^:\r\n]*:", re.IGNORECASE)
 
 
-def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: unlock.py <ip> <known_hosts>", file=sys.stderr)
-        return 2
+class _InitialEvent(IntEnum):
+    """Expected outcomes before the LUKS passphrase is sent."""
 
-    ip = sys.argv[1]
-    known_hosts = sys.argv[2]
+    KEY_PROMPT = auto()
+    LUKS_PROMPT = auto()
+    EOF = auto()
+    TIMEOUT = auto()
 
-    passphrase = sys.stdin.buffer.read().rstrip(b"\r\n")
-    if not passphrase:
-        print("Empty LUKS passphrase on stdin", file=sys.stderr)
-        return 1
 
-    master_fd, slave_fd = pty.openpty()
-    cmd = [
-        "ssh",
+class _UnlockEvent(IntEnum):
+    """Expected outcomes after the LUKS passphrase is sent."""
+
+    REPROMPT = auto()
+    EOF = auto()
+    TIMEOUT = auto()
+
+
+INITIAL_PATTERNS = frozendict(
+    {
+        _InitialEvent.KEY_PROMPT: KEY_PROMPT,
+        _InitialEvent.LUKS_PROMPT: LUKS_PROMPT,
+        _InitialEvent.EOF: pexpect.EOF,
+        _InitialEvent.TIMEOUT: pexpect.TIMEOUT,
+    },
+)
+
+UNLOCK_PATTERNS = frozendict(
+    {
+        _UnlockEvent.REPROMPT: LUKS_PROMPT,
+        _UnlockEvent.EOF: pexpect.EOF,
+        _UnlockEvent.TIMEOUT: pexpect.TIMEOUT,
+    },
+)
+
+
+def _parse_args() -> argparse.Namespace:
+    """Parse CLI arguments.
+
+    Returns:
+        Parsed target IP and known_hosts path.
+
+    """
+    parser = argparse.ArgumentParser(
+        description="Unlock a LUKS root volume over initrd SSH.",
+    )
+    parser.add_argument("ip", help="Target host IP address.")
+    parser.add_argument("known_hosts", help="Temporary known_hosts file path.")
+    return parser.parse_args()
+
+
+def _build_ssh_args(ip: str, known_hosts: str) -> list[str]:
+    """Build OpenSSH client arguments for initrd unlock.
+
+    Returns:
+        Arguments passed to the ssh executable.
+
+    """
+    return [
         "-tt",
         "-p",
-        "2222",
+        str(SSH_PORT),
         "-o",
         "StrictHostKeyChecking=yes",
         "-o",
@@ -39,86 +94,99 @@ def main() -> int:
         "-o",
         "KbdInteractiveAuthentication=no",
         "-o",
-        "ConnectTimeout=10",
+        f"ConnectTimeout={int(CONNECT_TIMEOUT.total_seconds())}",
         f"root@{ip}",
     ]
 
-    proc = subprocess.Popen(
-        cmd,
-        stdin=slave_fd,
-        stdout=slave_fd,
-        stderr=slave_fd,
-        close_fds=True,
-    )
-    os.close(slave_fd)
 
-    buf = b""
-    sent = False
-    deadline = time.monotonic() + 30.0
+def _wait_for_prompt(child: pexpect.spawn) -> int | None:
+    """Wait for the LUKS passphrase prompt.
+
+    Returns:
+        Non-zero exit code on failure, or None when ready for the passphrase.
+
+    """
+    events = tuple(INITIAL_PATTERNS)
+    event = events[child.expect(list(INITIAL_PATTERNS.values()))]
+    if event is _InitialEvent.KEY_PROMPT:
+        sys.stderr.write(
+            "\nSSH private key requires a passphrase; load it into ssh-agent first.\n",
+        )
+        child.terminate(force=True)
+        return 1
+    if event is _InitialEvent.EOF:
+        child.close()
+        rc = child.exitstatus or 1
+        sys.stderr.write(f"SSH exited before password prompt (code {rc}).\n")
+        return rc
+    if event is _InitialEvent.TIMEOUT:
+        sys.stderr.write("\nTimed out waiting for passphrase prompt.\n")
+        child.terminate(force=True)
+        return 1
+    return None
+
+
+def _wait_for_unlock(child: pexpect.spawn) -> int | None:
+    """Wait for the initrd SSH session to close after submitting the passphrase.
+
+    Returns:
+        Non-zero exit code on failure, or None when EOF is reached.
+
+    """
+    events = tuple(UNLOCK_PATTERNS)
+    event = events[child.expect(list(UNLOCK_PATTERNS.values()))]
+    if event is _UnlockEvent.REPROMPT:
+        sys.stderr.write(
+            "\nRemote host re-prompted for passphrase (wrong passphrase?).\n",
+        )
+        child.terminate(force=True)
+        return 1
+    if event is _UnlockEvent.TIMEOUT:
+        sys.stderr.write("\nTimed out waiting for initrd unlock.\n")
+        child.terminate(force=True)
+        return 1
+    return None
+
+
+def main() -> int:
+    """Run the LUKS unlock helper.
+
+    Returns:
+        Process exit code.
+
+    """
+    args = _parse_args()
+
+    passphrase = sys.stdin.buffer.read().rstrip(b"\r\n")
+    if not passphrase:
+        sys.stderr.write("Empty LUKS passphrase on stdin.\n")
+        return 1
+
+    child = pexpect.spawn(
+        "ssh",
+        _build_ssh_args(args.ip, args.known_hosts),
+        timeout=PROMPT_TIMEOUT.total_seconds(),
+    )
+    child.logfile_read = sys.stderr.buffer
 
     try:
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                print("\nTimed out waiting for initrd unlock", file=sys.stderr)
-                proc.terminate()
-                return 1
+        error_code = _wait_for_prompt(child)
+        if error_code is not None:
+            return error_code
 
-            rlist, _, _ = select.select([master_fd], [], [], min(remaining, 0.5))
-            if rlist:
-                try:
-                    chunk = os.read(master_fd, 4096)
-                except OSError as exc:
-                    if exc.errno == errno.EIO:
-                        break
-                    raise
-                if not chunk:
-                    break
+        child.sendline(passphrase)
 
-                sys.stderr.buffer.write(chunk)
-                sys.stderr.buffer.flush()
-                buf += chunk
-                lower = buf.lower()
-
-                if b"enter passphrase for key" in lower:
-                    print(
-                        "\nSSH private key requires a passphrase; load it into ssh-agent first.",
-                        file=sys.stderr,
-                    )
-                    proc.terminate()
-                    return 1
-
-                idx = lower.find(b"passphrase")
-                if idx != -1 and b":" in lower[idx:]:
-                    if not sent:
-                        os.write(master_fd, passphrase + b"\n")
-                        sent = True
-                        buf = b""
-                        deadline = time.monotonic() + 30.0
-                    else:
-                        print(
-                            "\nRemote host re-prompted for passphrase (wrong passphrase?).",
-                            file=sys.stderr,
-                        )
-                        proc.terminate()
-                        return 1
-
-            elif proc.poll() is not None:
-                break
+        error_code = _wait_for_unlock(child)
+        if error_code is not None:
+            return error_code
     finally:
-        os.close(master_fd)
-        try:
-            rc = proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            rc = proc.wait()
+        child.close()
 
-    if sent and rc in (0, 255):
-        print(f"Unlocked {ip}; waiting for stage-2 boot.", file=sys.stderr)
+    rc = child.exitstatus
+    if rc in SUCCESS_EXIT_CODES:
+        sys.stderr.write(f"Unlocked {args.ip}; waiting for stage-2 boot.\n")
         return 0
 
-    if not sent:
-        print(f"SSH exited before password prompt (code {rc}).", file=sys.stderr)
     return rc or 1
 
 

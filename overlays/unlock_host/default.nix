@@ -16,7 +16,10 @@ in {
         gitMinimal
         jq
         openssh
-        python3
+        (python3.withPackages (ps:
+          with ps; [
+            pexpect
+          ]))
       ]);
     text = template ./unlock.sh {
       machinesJson = "${machinesJson}";

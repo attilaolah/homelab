@@ -74,6 +74,18 @@
           packages =
             [clan-core.packages.${system}.clan-cli]
             ++ (with pkgs; [
+              # Python & tools
+              (python315.withPackages (ps:
+                with ps; [
+                  pexpect
+                  pytest
+                ]))
+              pyright
+              ty
+
+              prek
+
+              # 1st party (overlays)
               acme-db-seal
               acme-provision
               tpm-tls-sign

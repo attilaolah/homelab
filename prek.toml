@@ -1,0 +1,18 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "ty-check"
+name = "ty check"
+entry = "ty check"
+language = "system"
+files = '(^pyproject\.toml$|\.py$)'
+pass_filenames = false
+
+[[repos.hooks]]
+id = "pyright"
+name = "pyright"
+entry = "pyright"
+language = "system"
+files = '(^pyproject\.toml$|\.py$)'
+pass_filenames = false
