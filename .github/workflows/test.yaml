@@ -1,0 +1,55 @@
+---
+name: Test
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Run Python tests and checks
+    runs-on: ubuntu-26.04
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Install Nix
+      id: nix
+      uses: DeterminateSystems/nix-installer-action@v23
+
+    - name: Enable Magic Nix Cache
+      uses: DeterminateSystems/magic-nix-cache-action@v15
+
+    - name: Run pytest with coverage
+      if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+      run: nix develop .#ci -c pytest --cov-report=xml:coverage.xml
+
+    - name: Run Ruff static analysis
+      if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+      run: nix develop .#ci -c ruff check --output-format=json --output-file=ruff.json .
+
+    - name: Run Ty type checker
+      if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+      run: nix develop .#ci -c sh -c 'ty check --no-progress --color=never --output-format=sarif > ty.sarif'
+
+    - name: Run Pyright type checker
+      if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+      run: nix develop .#ci -c pyright
+
+    - name: Upload QA reports
+      if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: qa-reports
+        path: |
+          coverage.xml
+          ruff.json
+          ty.sarif
+        if-no-files-found: error
+        retention-days: 7

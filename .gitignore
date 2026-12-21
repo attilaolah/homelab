@@ -1,15 +1,19 @@
 # main
 *_
 /.cache_ggshield
+/.coverage
 /.devenv
 /.direnv
 /.env.local
 /.scannerwork
 /age.key
+/coverage.xml
 /etcd
 /flux
 /helm
 /result
+/ruff.json
+/ty.sarif
 /venv
 
 # origin/clan

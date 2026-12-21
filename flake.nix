@@ -3,13 +3,15 @@
     nixpkgs.url = "nixpkgs/nixos-unstable";
     nixpkgs-patcher.url = "github:gepbird/nixpkgs-patcher";
 
-    acme-eab = {
-      url = "github:attilaolah/acme-eab/v0.2.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     clan-core = {
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # nixos/netboot: fix build
+    nixpkgs-patch-pr-603137-1 = {
+      url = "https://github.com/NixOS/nixpkgs/commit/e47e30230afb579dc041d4a852c97ce295f8fdcd.patch?full_index=1";
+      flake = false;
     };
   };
 
@@ -17,17 +19,17 @@
     self,
     clan-core,
     nixpkgs,
+    nixpkgs-patcher,
     ...
   } @ inputs: let
     # Usage see: https://docs.clan.lol
-    domain = (import ./clan.nix).meta.domain;
-    intermediateCaExt = builtins.toString ./modules/tags/tpm12/templates/intermediate_ca.ext;
     machineData = import ./inventory/data.nix;
+    authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
+    ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys inputs nixpkgs-patcher;};
 
     overlays = [
-      (import ./overlays/acme_db_seal {inherit clan-core;})
-      (import ./overlays/acme_provision {inherit clan-core domain machineData;})
-      (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt;})
+      (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
+      (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
 
     forAllSystems = nixpkgs.lib.genAttrs [
@@ -35,10 +37,16 @@
       "aarch64-darwin"
     ];
     pkgsForSystem = system:
-      import nixpkgs {
-        inherit system;
-        inherit overlays;
+      import (nixpkgs-patcher.lib.patchNixpkgs {inherit inputs system;}) {
+        inherit system overlays;
       };
+    pythonFor = pkgs:
+      pkgs.python315.withPackages (ps:
+        with ps; [
+          pexpect
+          pytest
+          pytest-cov
+        ]);
     clan = clan-core.lib.clan {
       inherit self;
       imports = [./clan.nix];
@@ -52,14 +60,22 @@
 
     packages =
       forAllSystems
-      (system: {
-        inherit
-          (pkgsForSystem system)
-          acme-db-seal
-          acme-provision
-          tpm-tls-sign
-          ;
-      });
+      (system: let
+        pkgs = pkgsForSystem system;
+      in
+        {
+          inherit
+            (pkgs)
+            unlock-host
+            ;
+        }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          inherit
+            (pkgs)
+            boot-ram-installer
+            ram-installer
+            ;
+        });
 
     # Add the Clan cli tool to the dev shell.
     # Use "nix develop" to enter the dev shell.
@@ -67,14 +83,30 @@
       forAllSystems
       (system: let
         pkgs = pkgsForSystem system;
+        ciPackages =
+          [(pythonFor pkgs)]
+          ++ (with pkgs; [
+            pyright
+            ruff
+            ty
+          ]);
       in {
+        ci = pkgs.mkShell {
+          packages = ciPackages;
+        };
+
         default = pkgs.mkShell {
           packages =
             [clan-core.packages.${system}.clan-cli]
+            ++ ciPackages
             ++ (with pkgs; [
-              acme-db-seal
-              acme-provision
-              tpm-tls-sign
+              prek
+
+              # 1st party (overlays)
+              unlock-host
+            ])
+            ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [
+              boot-ram-installer
             ]);
         };
       });

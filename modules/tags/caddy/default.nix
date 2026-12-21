@@ -24,13 +24,29 @@
   peer = caddyPeers.${hostName};
   peerIp = inventory.machines.${peer.peer}.ip;
   isPrimary = hostName == "ilex";
+  cloudflareToken = config.clan.core.vars.generators.caddy-cloudflare.files.cloudflare.path;
 in {
+  # Shared only by the Caddy-tagged hosts; Clan encrypts and deploys it with SOPS.
+  clan.core.vars.generators.caddy-cloudflare = {
+    share = true;
+    prompts.cloudflare = {
+      type = "hidden";
+      persist = true;
+      description = "Cloudflare API token for dorn.haus DNS challenges";
+    };
+    files.cloudflare = {
+      secret = true;
+      deploy = true;
+    };
+  };
+
   # Allow the standby to open the floating-address listener before it owns the address.
-  # This lets it accept traffic immediately when VRRP assigns it.
+  # This lets it listen before VRRP assigns it; a certificate may still be missing.
   boot.kernel.sysctl."net.ipv4.ip_nonlocal_bind" = 1;
 
   networking.firewall = {
-    allowedTCPPorts = [80];
+    allowedTCPPorts = [80 443];
+    allowedUDPPorts = [443];
     extraInputRules = ''
       iifname "${peer.interface}" ip saddr ${peerIp} ip protocol 112 accept
     '';
@@ -38,35 +54,46 @@ in {
 
   users = {
     groups.keepalived_script = {};
-    users = {
-      caddy.extraGroups = ["cryptfs"];
-      keepalived_script = {
-        isSystemUser = true;
-        group = "keepalived_script";
-        shell = lib.getExe' pkgs.shadow "nologin";
-      };
+    users.keepalived_script = {
+      isSystemUser = true;
+      group = "keepalived_script";
+      shell = lib.getExe' pkgs.shadow "nologin";
     };
   };
 
   services.caddy = {
     enable = true;
+    package = pkgs.caddy.withPlugins {
+      plugins = ["github.com/caddy-dns/cloudflare@v0.2.4"];
+      hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
+    };
+    enableReload = false; # Reload requires the disabled admin endpoint.
+    acmeCA = "https://acme-staging-v02.api.letsencrypt.org/directory";
 
     # Do not leave Caddy's local admin endpoint listening alongside the VIP.
     globalConfig = "admin off";
 
-    # An address with a port but no hostname is Caddy's HTTP catch-all site. `bind` still restricts its listener to the
-    # floating address, rather than every local interface.
+    # Explicit HTTP catch-all keeps redirects on the VIP.
     virtualHosts."http://".extraConfig = ''
       bind ${vip}
 
-      @dorn host dorn.haus
-      handle @dorn {
-        respond "OK" 200
-      }
-
       handle {
-        redir http://dorn.haus{uri} permanent
+        redir https://dorn.haus{uri} permanent
       }
+    '';
+
+    virtualHosts."dorn.haus".extraConfig = ''
+      bind ${vip}
+      tls {
+        issuer acme {
+          dir https://acme-staging-v02.api.letsencrypt.org/directory
+          disable_http_challenge
+          disable_tlsalpn_challenge
+          dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
+          resolvers 1.1.1.1 1.0.0.1
+        }
+      }
+      respond "OK" 200
     '';
   };
 
@@ -76,6 +103,9 @@ in {
     caddy = {
       before = ["keepalived.service"];
       requiredBy = ["keepalived.service"];
+      # systemd reads the root-only SOPS secret before dropping privileges.
+      serviceConfig.LoadCredential = ["cloudflare:${cloudflareToken}"];
+      environment.CADDY_CREDENTIALS_DIRECTORY = "%d";
     };
 
     keepalived = {

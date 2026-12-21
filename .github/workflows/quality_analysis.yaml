@@ -7,10 +7,17 @@ on:
     - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    uses: $/.github/workflows/test.yaml
+
   sonarqube:
     name: Run SonarQube scan
-    runs-on: ubuntu-26.04
+    needs: test
+    runs-on: ubuntu-slim
 
     steps:
     - name: Checkout
@@ -18,8 +25,14 @@ jobs:
       with:
         # Shallow clones should be disabled for a better relevancy of analysis.
         fetch-depth: 0
+        persist-credentials: false
+
+    - name: Download QA reports
+      uses: actions/download-artifact@v8.0.2
+      with:
+        name: qa-reports
 
     - name: Run SonarQube scan
-      uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9
+      uses: SonarSource/sonarqube-scan-action@v9.0.0
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
