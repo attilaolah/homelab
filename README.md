@@ -65,7 +65,6 @@ Operational docs:
 
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)
 - [LUKS full-disk encryption](docs/luks.md)
-- [PKI onboarding](docs/pki.md)
 - [Tailscale onboarding](docs/tailscale.md)
 - [TODO & post-LUKS rotation checklist](docs/todo.md)
 

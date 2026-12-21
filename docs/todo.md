@@ -50,8 +50,7 @@ were never encrypted to any machine key, so they do not need rotation):
 - [ ] **4. Shared Tailscale auth key (and any other secrets previously encrypted
       to these machines)**
   - Revoke or rotate the pre-LUKS reusable Tailscale auth key once all nodes are
-    re-enrolled (note: `tpm/ca.key` is TPM-wrapped so the age key alone cannot
-    unwrap it).
+    re-enrolled.
 
 ## Future upgrades
 
@@ -68,4 +67,6 @@ were never encrypted to any machine key, so they do not need rotation):
   - Onboard the remaining 10–12 hosts directly onto LUKS.
   - Roll out Clevis + temporary Tang, then in-cluster Shamir-shared Tang (see
     [LUKS full-disk encryption](luks.md)).
-  - Remove unused legacy components (TPM 1.2 PKI) once replaced by Clan PKI.
+  - Legacy TPM PKI, OpenBao, and ACME/Lego (and `gocryptfs`) components were
+    removed in PR #716; anything still needed later can be restored from that
+    PR's git history. Adopt Clan's built-in PKI support once needed.

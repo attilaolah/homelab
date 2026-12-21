@@ -16,3 +16,26 @@ entry = "pyright"
 language = "system"
 files = '(^pyproject\.toml$|\.py$)'
 pass_filenames = false
+
+[[repos.hooks]]
+id = "no-future-annotations"
+name = "disallow future annotations import"
+entry = '(?m)^\s*from\s+__future__\s+import\s+(?:\([^)]*\bannotations\b|[^\n#]*\bannotations\b)'
+args = ["--multiline"]
+language = "pygrep"
+files = '\.py$'
+
+[[repos.hooks]]
+id = "no-type-checking"
+name = "disallow typing.TYPE_CHECKING import"
+entry = '(?m)^\s*(?:lazy\s+)?from\s+typing\s+import\s+(?:\([^)]*\bTYPE_CHECKING\b|[^\n#]*\bTYPE_CHECKING\b)'
+args = ["--multiline"]
+language = "pygrep"
+files = '\.py$'
+
+[[repos.hooks]]
+id = "no-pytest-ini-options"
+name = "disallow tool.pytest.ini_options in pyproject.toml"
+entry = '^\s*\[?\s*tool\s*\.\s*pytest\s*\.\s*ini_options\b'
+language = "pygrep"
+files = '(^|/)pyproject\.toml$'

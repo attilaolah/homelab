@@ -6,6 +6,8 @@ version = "0"
 [dependency-groups]
 dev = [
     "pexpect>=4.9.0",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.ruff]
@@ -21,7 +23,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["assert"]  # asserts allowed in tests
+"**/test_*.py" = ["assert"]  # asserts allowed in tests
 
 [tool.ruff.lint.pycodestyle]
 max-line-length = 119
@@ -32,3 +34,21 @@ convention = "google"
 [tool.ruff.lint.flake8-copyright]
 # Prefer module docstring for .py files, comments in .pyi stubs.
 notice-rgx = "(^|\\n)(# )?SPDX-FileCopyrightText: 2026 Attila Oláh\\n(# )?SPDX-License-Identifier: MIT OR Apache-2\\.0\\n"
+
+[tool.pytest]
+addopts = [
+    "--cov=overlays",
+    "--cov-branch",
+    "--cov-report=term-missing",
+    "--cov-fail-under=100",
+]
+pythonpath = ["."]
+testpaths = ["overlays"]
+
+[tool.coverage.run]
+branch = true
+omit = ["**/test_*.py"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true

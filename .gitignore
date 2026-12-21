@@ -1,6 +1,7 @@
 # main
 *_
 /.cache_ggshield
+/.coverage
 /.devenv
 /.direnv
 /.env.local

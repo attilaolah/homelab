@@ -30,9 +30,10 @@ adding the next:
    header with a Clevis SSS threshold pin across those Tang servers. Single-node
    reboots then unlock unattended using surviving peers, while a full-cluster
    cold boot cannot reach threshold and still requires manual operator unlock.
-   Once the fleet runs on LUKS + Clevis/Tang (protecting against physical
-   removal of machines from the cluster), we can drop the remaining legacy
-   TPM 1.2 PKI in favor of Clan's built-in PKI support.
+   The legacy double-encryption and PKI components (TPM 1.2 PKI, OpenBao,
+   ACME/Lego, and `gocryptfs`) were removed in PR #716 so the cluster can adopt
+   Clan's built-in PKI support; any component needed later can be restored from
+   that PR's git history.
 
 ## Architecture
 

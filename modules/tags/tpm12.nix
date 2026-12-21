@@ -1,10 +1,6 @@
-{
-  config,
-  inputs,
-  lib,
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
+  environment.systemPackages = [pkgs.tpm-tools];
+
   clan.core.vars.generators.tpm-owner-auth = {
     files.owner-auth = {
       secret = true;
@@ -16,12 +12,6 @@
         tr -d "\n" > "$out/owner-auth"
     '';
   };
-
-  systemd.tmpfiles.rules = [
-    # The TPM key remains root-only; members of tls need traversal only to
-    # read the public intermediate used to validate their leaf certificate.
-    "d ${(import (inputs.self + /modules/lib/pki.nix)).tpm.dir} 0710 root tls - -"
-  ];
 
   services = {
     tcsd.enable = true;

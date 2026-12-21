@@ -5,13 +5,7 @@
   inputs,
   ...
 }: let
-  pki = import (inputs.self + /modules/lib/pki.nix);
   machineData = import (inputs.self + /inventory/data.nix);
-  template = import (inputs.self + /modules/lib/template.nix);
-
-  crt = pki.cluster.ca.crt;
-  key = pki.cluster.ca.key;
-  cagen = pki.cluster.ca.gen;
 
   lanHosts =
     lib.mapAttrs'
@@ -24,40 +18,7 @@ in {
     ./tailscale.nix
   ];
 
-  options.homelab = {
-    lan.ip4 = lib.mkOption {
-      type = lib.types.str;
-      description = "Primary LAN IPv4 address for this machine.";
-    };
-  };
-
   config = {
-    homelab.lan.ip4 = machineData.machines.${config.networking.hostName}.ip;
-
-    clan.core.vars.generators = {
-      ${cagen} = {
-        share = true;
-        files.${key} = {
-          secret = true;
-          deploy = false;
-        };
-        files.${crt} = {
-          secret = false;
-          deploy = false;
-        };
-        runtimeInputs = with pkgs; [step-cli];
-        script = template ./tls_ca_generate.sh {
-          certificateFile = crt;
-          domain = config.networking.domain;
-          keyFile = key;
-        };
-      };
-    };
-
-    security.pki.certificateFiles = [
-      config.clan.core.vars.generators.${cagen}.files.${crt}.path
-    ];
-
     networking = {
       hosts =
         lanHosts
@@ -77,12 +38,6 @@ in {
       };
       firewall.backend = "nftables";
     };
-
-    users.groups.tls = {};
-
-    systemd.tmpfiles.rules = [
-      "d ${pki.tls.dir} 0750 root tls - -"
-    ];
 
     # Reduce closure/store size.
     documentation.enable = false;

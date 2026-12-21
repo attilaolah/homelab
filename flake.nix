@@ -16,14 +16,12 @@
     ...
   } @ inputs: let
     # Usage see: https://docs.clan.lol
-    intermediateCaExt = builtins.toString ./modules/tags/tpm12/templates/intermediate_ca.ext;
     machineData = import ./inventory/data.nix;
     authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
     ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys nixpkgs;};
 
     overlays = [
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
-      (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
 
@@ -55,7 +53,6 @@
         {
           inherit
             (pkgs)
-            tpm-tls-sign
             unlock-host
             ;
         }
@@ -83,6 +80,7 @@
                 with ps; [
                   pexpect
                   pytest
+                  pytest-cov
                 ]))
               pyright
               ty
@@ -90,7 +88,6 @@
               prek
 
               # 1st party (overlays)
-              tpm-tls-sign
               unlock-host
             ])
             ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [

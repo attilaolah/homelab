@@ -26,17 +26,12 @@ let
       "rosa"
       "sida"
     ];
-    # Machines with TPM 1.2 hardware (now considered legacy).
-    # These will have an intermediate CA and can issue short-lived leaf certificates.
+    # Machines with TPM 1.2 hardware (runs tcsd and installs tpm-tools for on-demand sealing).
     tpm12 = [
       "acer"
       "hoya"
       "inga"
       "iris"
-    ];
-    # Machines currently being bootstrapped into the "tpm12" tag.
-    # The workflow is: add to tpm12_bootstrap, deploy, configure, add to tpm12, provision, deploy.
-    tpm12_bootstrap = [
     ];
     # Machines with a hardware watchdog device.
     # Systemd will be configured on these devices to pet the watchdog.
