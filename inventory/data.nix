@@ -16,19 +16,6 @@ let
 
   # Additional tags per machine.
   tags = {
-    # Machines running the Smallstep ACME server.
-    # Only machines with TPM 1.2 hardware can be added here.
-    acme = [
-    ];
-    # Machines running the Lego ACME client.
-    # Only machines with no TPM hardware should be added here.
-    # Machines with TPM hardware will already provision a certificate using the local intermediate CA.
-    acme_client = [
-    ];
-    # Machines currently being bootstrapped into the "acme_client" tag.
-    # The workflow is: add to acme_client_bootstrap, deploy, add to acme_client, provision, deploy.
-    acme_client_bootstrap = [
-    ];
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [

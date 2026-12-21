@@ -13,7 +13,6 @@ in {
     crt = "${bn}.crt";
     key = "${bn}.key";
   };
-  acme.dir = "${pki}/acme";
 
   tpm = {
     dir = tpm;
@@ -25,8 +24,6 @@ in {
       csr = "${bn}.csr";
     };
   };
-
-  step.dir = "${lib}/step-ca";
 
   cluster.ca = {
     gen = "tls-ca";

@@ -31,9 +31,8 @@ adding the next:
    reboots then unlock unattended using surviving peers, while a full-cluster
    cold boot cannot reach threshold and still requires manual operator unlock.
    Once the fleet runs on LUKS + Clevis/Tang (protecting against physical
-   removal of machines from the cluster), we can drop double-encryption and
-   legacy PKI layers: `gocryptfs`, ACME/Lego, and TPM 1.2 PKI in favor
-   of Clan's built-in PKI support.
+   removal of machines from the cluster), we can drop the remaining legacy
+   TPM 1.2 PKI in favor of Clan's built-in PKI support.
 
 ## Architecture
 

@@ -13,7 +13,6 @@
   key = pki.cluster.ca.key;
   cagen = pki.cluster.ca.gen;
 
-  acmeHosts = builtins.listToAttrs (map (machine: lib.nameValuePair machine machine) machineData.tags.acme);
   lanHosts =
     lib.mapAttrs'
     (name: machine: lib.nameValuePair machine.ip [name "${name}.node.${config.networking.domain}"])
@@ -30,14 +29,9 @@ in {
       type = lib.types.str;
       description = "Primary LAN IPv4 address for this machine.";
     };
-    acme.hosts = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
-      description = "ACME endpoint hostnames mapped to machine names.";
-    };
   };
 
   config = {
-    homelab.acme.hosts = acmeHosts;
     homelab.lan.ip4 = machineData.machines.${config.networking.hostName}.ip;
 
     clan.core.vars.generators = {
@@ -66,13 +60,7 @@ in {
 
     networking = {
       hosts =
-        (lanHosts
-          // lib.mapAttrs'
-          (name: machine: let
-            ip = machineData.machines.${machine}.ip;
-          in
-            lib.nameValuePair ip (lanHosts.${ip} ++ ["${name}.acme.${config.networking.domain}"]))
-          acmeHosts)
+        lanHosts
         # Keep the node TLS identity on its inventory LAN address.
         // {"127.0.0.2" = lib.mkForce [config.networking.hostName];};
       nftables = {
