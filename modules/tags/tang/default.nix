@@ -46,25 +46,6 @@
   peerIps = map (name: inventory.machines.${name}.ip) (
     builtins.filter (name: name != hostName) (inventory.tags.tang or [])
   );
-
-  keySealed = config.clan.core.vars.generators.tang.files."key.sealed".path;
-  keysJwe = config.clan.core.vars.generators.tang.files."keys.jwe".path;
-
-  tangUnseal = pkgs.writeShellApplication {
-    name = "tang-unseal";
-    runtimeInputs = with pkgs; [coreutils gnutar jose systemd tpm-tools util-linux];
-    text = template ./tang_unseal.sh {
-      inherit keySealed keysJwe runtimeDir;
-    };
-  };
-
-  tangWipe = pkgs.writeShellApplication {
-    name = "tang-wipe";
-    runtimeInputs = with pkgs; [coreutils util-linux];
-    text = template ./tang_wipe.sh {
-      inherit runtimeDir;
-    };
-  };
 in {
   assertions = [
     {
@@ -167,7 +148,11 @@ in {
         serviceConfig = {
           Type = "oneshot";
           UMask = "0077";
-          ExecStart = lib.getExe tangUnseal;
+          ExecStart = lib.getExe (pkgs.callPackage ./tang_unseal.nix {
+            inherit runtimeDir template;
+            keySealed = config.clan.core.vars.generators.tang.files."key.sealed".path;
+            keysJwe = config.clan.core.vars.generators.tang.files."keys.jwe".path;
+          });
         };
       };
 
@@ -175,7 +160,9 @@ in {
         description = "Remove unsealed Tang keys from RAM";
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = lib.getExe tangWipe;
+          ExecStart = lib.getExe (pkgs.callPackage ./tang_wipe.nix {
+            inherit runtimeDir template;
+          });
         };
       };
 
@@ -239,13 +226,7 @@ in {
           RuntimeDirectoryMode = "0750";
           Environment = import (inputs.self + /modules/lib/systemd.nix) {inherit lib utils;} {
             HOST_IP = inventory.machines.${hostName}.ip;
-            TANG_VRRP_HEALTH_CHECK = lib.getExe (pkgs.writeShellApplication {
-              name = "tang-vrrp-health";
-              runtimeInputs = [pkgs.systemd];
-              text = ''
-                systemctl is-active --quiet tangd.socket && systemctl is-active --quiet tcsd.service
-              '';
-            });
+            TANG_VRRP_HEALTH_CHECK = lib.getExe (pkgs.callPackage ./vrrp_health.nix {});
             VIRTUAL_IP = vip;
             VIRTUAL_ROUTER_ID = vrid;
             VRRP_PRIORITY = peer.priority;
