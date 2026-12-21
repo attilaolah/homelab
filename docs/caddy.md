@@ -14,10 +14,8 @@ clients still need appropriate DNS and routing to reach the private VIP; TCP 80
 and 443 are needed for HTTP and HTTPS access, and UDP 443 is for HTTP/3.
 
 Each host uses NixOS's default Caddy persistent storage at `/var/lib/caddy` for
-its own ACME account, certificates and private keys. Caddy does not depend on
-OpenBao or cryptfs. Full-disk encryption to protect these files at rest and
-rotation of existing key material are separate future work; do not assume the
-current storage is encrypted.
+its own ACME account, certificates and private keys, protected at rest by the
+host's LUKS2 full-disk encryption (see [LUKS full-disk encryption](luks.md)).
 
 ## Cloudflare credential provisioning
 

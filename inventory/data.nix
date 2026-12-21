@@ -39,12 +39,6 @@ let
       "rosa"
       "sida"
     ];
-    # OpenBao Raft servers. These machines run the service and operator command.
-    openbao = [
-    ];
-    # Machines that authenticate to the OpenBao API with generic mTLS identities.
-    openbao_client = [
-    ];
     # Machines with TPM 1.2 hardware (now considered legacy).
     # These will have an intermediate CA and can issue short-lived leaf certificates.
     tpm12 = [
