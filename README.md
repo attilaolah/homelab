@@ -66,6 +66,7 @@ Operational docs:
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)
 - [LUKS full-disk encryption](docs/luks.md)
 - [Tailscale onboarding](docs/tailscale.md)
+- [Tang HA (TPM-sealed VIP)](docs/tang.md)
 - [TODO & post-LUKS rotation checklist](docs/todo.md)
 
 ## 💡 Inspiration
