@@ -19,6 +19,8 @@ let
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [
+      "aria"
+      "ilex"
     ];
   };
 
