@@ -39,14 +39,14 @@ if ! clan vars list "$machine" > "$vars_list"; then
   exit 1
 fi
 
-if grep -Eq '^tang/(key\.sealed|keys\.jwe):' "$vars_list"; then
+if grep -E '^tang/(key\.sealed|keys\.jwe):' "$vars_list" | grep -qvE ': <not set>$'; then
   echo "Refusing to overwrite existing tang/{key.sealed,keys.jwe} for $machine" >&2
   exit 1
 fi
 
 mkdir -p "$work/keys"
-clan vars get shared tang-keys/sig.jwk > "$work/keys/sig.jwk"
-clan vars get shared tang-keys/exc.jwk > "$work/keys/exc.jwk"
+clan vars get "$machine" tang-keys/sig.jwk > "$work/keys/sig.jwk"
+clan vars get "$machine" tang-keys/exc.jwk > "$work/keys/exc.jwk"
 if [[ ! -s "$work/keys/sig.jwk" || ! -s "$work/keys/exc.jwk" ]]; then
   echo "Missing shared tang-keys/{sig,exc}.jwk; run 'clan vars generate $machine --generator tang-keys' first" >&2
   exit 1
