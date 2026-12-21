@@ -1,5 +1,6 @@
 {
   coreutils,
+  systemd,
   util-linux,
   writeShellApplication,
   runtimeDir,
@@ -7,7 +8,7 @@
 }:
 writeShellApplication {
   name = "tang-wipe";
-  runtimeInputs = [coreutils util-linux];
+  runtimeInputs = [coreutils systemd util-linux];
   text = template ./tang_wipe.sh {
     inherit runtimeDir;
   };

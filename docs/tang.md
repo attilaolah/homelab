@@ -35,9 +35,12 @@ locked after a full-cluster cold boot.
   - `inga` (~5.5 GiB): `BACKUP`, priority `140`
   - `iris` (~8 GiB): `BACKUP`, priority `120`
   - `acer` (16 GiB): `BACKUP`, priority `100`
-  - VRRP health check verifies `tangd.socket` and `tcsd.service` are active
-    (never making HTTP requests that would wake `tangd@` or reset
-    `tang-wipe.timer`).
+  - VRRP health check verifies `tangd.socket` and `tcsd.service` are active and
+    `tang-unseal.service` has not failed (ignoring transient `start-limit-hit`
+    bursts), so a broken TPM/sealed key yields the VIP to a healthy backup until
+    repaired (`systemctl start tang-unseal.service` or
+    `systemctl reset-failed tang-unseal.service`), without making HTTP requests
+    that would wake `tangd@` or reset `tang-wipe.timer`.
 
 ## Provisioning workflow
 

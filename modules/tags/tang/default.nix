@@ -127,6 +127,7 @@ in {
         ListenStream = ["${vip}:${toString port}"];
         FreeBind = true;
         Accept = true;
+        MaxConnections = 8;
         IPAddressDeny = "any";
         IPAddressAllow = [lanSubnet];
       };
@@ -145,6 +146,10 @@ in {
         description = "Unseal Tang keys into RAM via TPM 1.2";
         after = ["tcsd.service" "systemd-tmpfiles-setup.service"];
         requires = ["tcsd.service" "systemd-tmpfiles-setup.service"];
+        unitConfig = {
+          StartLimitIntervalSec = "10s";
+          StartLimitBurst = 20;
+        };
         serviceConfig = {
           Type = "oneshot";
           UMask = "0077";

@@ -39,9 +39,12 @@ if ! clan vars list "$machine" > "$vars_list"; then
   exit 1
 fi
 
-if grep -E '^tang/(key\.sealed|keys\.jwe):' "$vars_list" | grep -qvE ': <not set>$'; then
+existing_count="$(grep -E '^tang/(key\.sealed|keys\.jwe):' "$vars_list" | grep -cvE ': <not set>$' || true)"
+if [[ $existing_count -ge 2 ]]; then
   echo "Refusing to overwrite existing tang/{key.sealed,keys.jwe} for $machine" >&2
   exit 1
+elif [[ $existing_count -eq 1 ]]; then
+  echo "Incomplete tang/{key.sealed,keys.jwe} pair found for $machine; overwriting to recover" >&2
 fi
 
 mkdir -p "$work/keys"

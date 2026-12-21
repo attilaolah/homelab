@@ -5,7 +5,5 @@
 writeShellApplication {
   name = "tang-vrrp-health";
   runtimeInputs = [systemd];
-  text = ''
-    systemctl is-active --quiet tangd.socket && systemctl is-active --quiet tcsd.service
-  '';
+  text = builtins.readFile ./vrrp_health.sh;
 }
