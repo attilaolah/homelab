@@ -73,28 +73,30 @@ in {
     # Do not leave Caddy's local admin endpoint listening alongside the VIP.
     globalConfig = "admin off";
 
-    # Explicit HTTP catch-all keeps redirects on the VIP.
-    virtualHosts."http://".extraConfig = ''
-      bind ${vip}
+    virtualHosts = {
+      # Explicit HTTP catch-all keeps redirects on the VIP.
+      "http://".extraConfig = ''
+        bind ${vip}
 
-      handle {
-        redir https://dorn.haus{uri} permanent
-      }
-    '';
-
-    virtualHosts."dorn.haus".extraConfig = ''
-      bind ${vip}
-      tls {
-        issuer acme {
-          dir https://acme-staging-v02.api.letsencrypt.org/directory
-          disable_http_challenge
-          disable_tlsalpn_challenge
-          dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
-          resolvers 1.1.1.1 1.0.0.1
+        handle {
+          redir https://dorn.haus{uri} permanent
         }
-      }
-      respond "OK" 200
-    '';
+      '';
+
+      "dorn.haus".extraConfig = ''
+        bind ${vip}
+        tls {
+          issuer acme {
+            dir https://acme-staging-v02.api.letsencrypt.org/directory
+            disable_http_challenge
+            disable_tlsalpn_challenge
+            dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
+            resolvers 1.1.1.1 1.0.0.1
+          }
+        }
+        respond "OK" 200
+      '';
+    };
   };
 
   systemd.services = {

@@ -54,35 +54,37 @@ in {
     }
   ];
 
-  # Cold shared Tang keypair: encrypted only to the operator admin key, never deployed to hosts.
-  clan.core.vars.generators.tang-keys = {
-    share = true;
-    files = {
-      "sig.jwk" = {
-        secret = true;
-        deploy = false;
+  clan.core.vars.generators = {
+    # Cold shared Tang keypair: encrypted only to the operator admin key, never deployed to hosts.
+    tang-keys = {
+      share = true;
+      files = {
+        "sig.jwk" = {
+          secret = true;
+          deploy = false;
+        };
+        "exc.jwk" = {
+          secret = true;
+          deploy = false;
+        };
       };
-      "exc.jwk" = {
-        secret = true;
-        deploy = false;
-      };
+      runtimeInputs = [pkgs.jose];
+      script = ''
+        jose jwk gen -i '{"alg":"ES512"}' > "$out/sig.jwk"
+        jose jwk gen -i '{"alg":"ECMR"}' > "$out/exc.jwk"
+      '';
     };
-    runtimeInputs = [pkgs.jose];
-    script = ''
-      jose jwk gen -i '{"alg":"ES512"}' > "$out/sig.jwk"
-      jose jwk gen -i '{"alg":"ECMR"}' > "$out/exc.jwk"
-    '';
-  };
 
-  # Per-machine TPM 1.2-sealed wrapping key + JWE-encrypted Tang keypair, populated by `tang-seal`.
-  clan.core.vars.generators.tang.files = {
-    "key.sealed" = {
-      secret = true;
-      deploy = true;
-    };
-    "keys.jwe" = {
-      secret = true;
-      deploy = true;
+    # Per-machine TPM 1.2-sealed wrapping key + JWE-encrypted Tang keypair, populated by `tang-seal`.
+    tang.files = {
+      "key.sealed" = {
+        secret = true;
+        deploy = true;
+      };
+      "keys.jwe" = {
+        secret = true;
+        deploy = true;
+      };
     };
   };
 
