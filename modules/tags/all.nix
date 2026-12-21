@@ -14,6 +14,8 @@
   disabled.enable = lib.mkForce false;
 in {
   imports = [
+    (inputs.self + /modules/firmware.nix)
+    (inputs.self + /modules/machine.nix)
     ./luks.nix
     ./tailscale.nix
   ];

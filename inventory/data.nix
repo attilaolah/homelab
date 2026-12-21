@@ -20,28 +20,6 @@ let
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [
     ];
-    # Laptops that require special config to keep them awake when the lid is closed.
-    laptop = [
-      "acer"
-      "rosa"
-      "sida"
-    ];
-    # Machines with TPM 1.2 hardware (runs tcsd and installs tpm-tools for on-demand sealing).
-    tpm12 = [
-      "acer"
-      "hoya"
-      "inga"
-      "iris"
-    ];
-    # Machines with a hardware watchdog device.
-    # Systemd will be configured on these devices to pet the watchdog.
-    watchdog = [
-      "acer"
-      "hoya"
-      "inga"
-      "iris"
-      "rosa"
-    ];
   };
 
   # Machines that are on the internal network.

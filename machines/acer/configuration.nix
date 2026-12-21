@@ -1,6 +1,4 @@
 {
-  imports = [../../modules/firmware.nix];
-
   boot.initrd.availableKernelModules = [
     "asix"
     "ax88179_178a"
@@ -11,5 +9,11 @@
   firmware = {
     file = ./firmware.txt;
     wifi = true;
+  };
+
+  machine = {
+    laptop = true;
+    tpm = "1.2";
+    watchdog = true;
   };
 }

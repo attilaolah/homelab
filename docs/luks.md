@@ -148,7 +148,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 - **RAM:** 16 GiB (ample for default LUKS2 Argon2id parameters).
 - **Wired NIC:** ASIX AX88179 USB 3.0 Gigabit Ethernet (`enp0s20f0u3`), driver
   `ax88179_178a` on `xhci_pci`, no extra firmware required.
-- **Watchdog:** `modules/tags/watchdog.nix` only sets stage-2
+- **Watchdog:** `machine.watchdog` (in `modules/machine.nix`) only sets stage-2
   `systemd.settings.Manager.RuntimeWatchdogSec`, so the watchdog does not fire
   while waiting in initrd for unlock.
 - **Tags and state:** The `acme` service tag is removed from `acer` for now,

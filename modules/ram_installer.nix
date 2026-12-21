@@ -10,7 +10,6 @@
       "${nixpkgs}/nixos/modules/installer/netboot/netboot.nix"
       "${nixpkgs}/nixos/modules/profiles/minimal.nix"
       "${nixpkgs}/nixos/modules/installer/scan/not-detected.nix"
-      ./tags/laptop.nix
       ({
         lib,
         pkgs,
@@ -85,6 +84,12 @@
 
         services = {
           dbus.dbusPackage = pkgs.dbus.override {x11Support = false;};
+          # Keep laptops awake when the lid is closed.
+          logind.settings.Login = {
+            HandleLidSwitch = "ignore";
+            HandleLidSwitchDocked = "ignore";
+            HandleLidSwitchExternalPower = "ignore";
+          };
           openssh = {
             enable = true;
             settings = {
