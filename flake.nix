@@ -7,18 +7,25 @@
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # nixos/netboot: fix build
+    nixpkgs-patch-pr-603137-1 = {
+      url = "https://github.com/NixOS/nixpkgs/commit/e47e30230afb579dc041d4a852c97ce295f8fdcd.patch?full_index=1";
+      flake = false;
+    };
   };
 
   outputs = {
     self,
     clan-core,
     nixpkgs,
+    nixpkgs-patcher,
     ...
   } @ inputs: let
     # Usage see: https://docs.clan.lol
     machineData = import ./inventory/data.nix;
     authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
-    ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys nixpkgs;};
+    ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys inputs nixpkgs-patcher;};
 
     overlays = [
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
@@ -30,9 +37,8 @@
       "aarch64-darwin"
     ];
     pkgsForSystem = system:
-      import nixpkgs {
-        inherit system;
-        inherit overlays;
+      import (nixpkgs-patcher.lib.patchNixpkgs {inherit inputs system;}) {
+        inherit system overlays;
       };
     pythonFor = pkgs:
       pkgs.python315.withPackages (ps:

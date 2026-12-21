@@ -143,6 +143,18 @@
         "type": "indirect"
       }
     },
+    "nixpkgs-patch-pr-603137-1": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-FzRwhIVmy7JXOdSQfb6ky/grlLoStQCJBQdUZz17aeo=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/e47e30230afb579dc041d4a852c97ce295f8fdcd.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/commit/e47e30230afb579dc041d4a852c97ce295f8fdcd.patch?full_index=1"
+      }
+    },
     "nixpkgs-patcher": {
       "locked": {
         "lastModified": 1793529490,
@@ -162,6 +174,7 @@
       "inputs": {
         "clan-core": "clan-core",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-patch-pr-603137-1": "nixpkgs-patch-pr-603137-1",
         "nixpkgs-patcher": "nixpkgs-patcher"
       }
     },

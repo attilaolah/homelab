@@ -1,20 +1,27 @@
 {
   authorizedKeys,
-  nixpkgs,
+  inputs,
+  nixpkgs-patcher,
 }: let
-  disabled.enable = nixpkgs.lib.mkForce false;
+  inherit (system) pkgs;
 
-  system = nixpkgs.lib.nixosSystem {
+  system = nixpkgs-patcher.lib.nixosSystem {
     system = "x86_64-linux";
+    nixpkgsPatcher = {inherit inputs;};
     modules = [
-      "${nixpkgs}/nixos/modules/installer/netboot/netboot.nix"
-      "${nixpkgs}/nixos/modules/profiles/minimal.nix"
-      "${nixpkgs}/nixos/modules/installer/scan/not-detected.nix"
       ({
         lib,
+        modulesPath,
         pkgs,
         ...
-      }: {
+      }: let
+        disabled.enable = lib.mkForce false;
+      in {
+        imports = [
+          "${modulesPath}/installer/netboot/netboot.nix"
+          "${modulesPath}/profiles/minimal.nix"
+          "${modulesPath}/installer/scan/not-detected.nix"
+        ];
         boot = {
           kernelPackages = pkgs.linuxPackages_latest;
           initrd.compressor = "zstd";
@@ -26,7 +33,7 @@
           ];
         };
 
-        documentation.enable = lib.mkForce false;
+        documentation = disabled;
         hardware = {
           enableRedistributableFirmware = false;
           firmware = [
@@ -114,7 +121,6 @@
   };
 
   cfg = system.config;
-  pkgs = nixpkgs.legacyPackages.x86_64-linux;
   grubEntry = pkgs.writeText "ram-installer-grub-entry.cfg" ''
     # BEGIN ram-installer
     menuentry "NixOS RAM Installer" {
