@@ -201,14 +201,24 @@ def test_unlock_failures(
     assert expected_err in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("exitstatus", [0, unlock.SSH_DISCONNECT_EXIT_CODE])
+@pytest.mark.parametrize(
+    ("exitstatus", "expected_err"),
+    [
+        (0, f"Unlocked {TARGET_IP}; waiting for stage-2 boot.\n"),
+        (
+            unlock.SSH_DISCONNECT_EXIT_CODE,
+            f"Initrd SSH disconnected (code 255) after sending passphrase to {TARGET_IP}; verify stage-2 boot.\n",
+        ),
+    ],
+)
 def test_unlock_success(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
     exitstatus: int,
+    expected_err: str,
 ) -> None:
-    """Unlock succeeds when SSH exits cleanly or disconnects on switch-root."""
+    """Distinguish clean SSH exit from switch-root disconnect (code 255)."""
     known_hosts = tmp_path / "known_hosts"
     _configure_io(monkeypatch, known_hosts, SAMPLE_INPUT + b"\n")
     child = _FakeChild([INITIAL_LUKS_PROMPT, UNLOCK_EOF], exitstatus=exitstatus)
@@ -245,9 +255,7 @@ def test_unlock_success(
     assert child.terminated_force == []
     assert child.closed == 1
     assert child.seen_patterns == [INITIAL_VALUES, UNLOCK_VALUES]
-    assert (
-        f"Unlocked {TARGET_IP}; waiting for stage-2 boot.\n" in capsys.readouterr().err
-    )
+    assert expected_err in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(("exitstatus", "expected_rc"), [(2, 2), (None, 1)])

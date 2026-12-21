@@ -17,7 +17,6 @@ REMOTE_UNLOCK_COMMAND = "exec /bin/systemd-tty-ask-password-agent --watch"
 CONNECT_TIMEOUT = timedelta(seconds=10)
 PROMPT_TIMEOUT = timedelta(seconds=30)
 SSH_DISCONNECT_EXIT_CODE = 255
-SUCCESS_EXIT_CODES = frozenset({0, SSH_DISCONNECT_EXIT_CODE})
 
 KEY_PROMPT = re.compile(rb"enter passphrase for key", re.IGNORECASE)
 LUKS_PROMPT = re.compile(rb"passphrase[^:\r\n]*:", re.IGNORECASE)
@@ -185,8 +184,13 @@ def main() -> int:
         child.close()
 
     rc = child.exitstatus
-    if rc in SUCCESS_EXIT_CODES:
+    if rc == 0:
         sys.stderr.write(f"Unlocked {args.ip}; waiting for stage-2 boot.\n")
+        return 0
+    if rc == SSH_DISCONNECT_EXIT_CODE:
+        sys.stderr.write(
+            f"Initrd SSH disconnected (code {rc}) after sending passphrase to {args.ip}; verify stage-2 boot.\n",
+        )
         return 0
 
     return rc or 1

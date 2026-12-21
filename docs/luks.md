@@ -139,7 +139,28 @@ clan vars get <machine> luks/passphrase
 ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 ```
 
-## Converting `acer` (Phase 1)
+### Threat model and limitations
+
+- **Unencrypted `/boot` and initrd SSH host key:** `/boot` (including the initrd
+  and its embedded `initrd-ssh` host key) is intentionally unencrypted so GRUB can
+  boot unattended without a console prompt. Pinning the `initrd-ssh` public key
+  prevents casual MITM and port-22 host-key collisions, but does **not** protect
+  against an evil-maid attacker who previously had physical access to `/boot`.
+  LUKS2 full-disk encryption still protects all data at rest against offline
+  disk theft or hardware disposal, which is strictly stronger than an
+  unencrypted root partition.
+- **Emergency-fallback role of SSH unlock:** Once Clevis/Tang handles normal
+  unattended reboots (Phases 2 and 4), remote SSH unlock via `unlock-host` is
+  meant strictly as an emergency fallback—used only when the operator can
+  physically verify on-site that the machine and its enclosure have not been
+  tampered with.
+- **RAM installer enrollment (`boot-ram-installer`):** `boot-ram-installer` is
+  an emergency/enrollment helper used only on the trusted LAN while reimaging
+  **one machine at a time**. Under that constraint, verifying that the target IP
+  responds with hostname `ram-installer` before running `clan machines install`
+  is sufficient.
+
+## Enrolling a host (Phase 1 / 3, e.g. `acer`)
 
 ### Hardware and state notes for `acer`
 
@@ -151,24 +172,22 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 - **Watchdog:** `machine.watchdog` (in `modules/machine.nix`) only sets stage-2
   `systemd.settings.Manager.RuntimeWatchdogSec`, so the watchdog does not fire
   while waiting in initrd for unlock.
-- **Tags and state:** The `acme` service tag is removed from `acer` for now,
-  keeping hardware tags (`laptop`, `tpm12`, `watchdog`) plus `luks`. Existing
-  Clan vars (`openssh`, SOPS age key, `tpm/ca.{key,crt}`, shared Tailscale auth
-  key) are restored automatically on install.
+- **Hardware flags and state:** Hardware flags (`machine.laptop`, `machine.tpm`,
+  `machine.watchdog`) live in `machines/<host>/configuration.nix`. Existing Clan
+  vars (`openssh`, SOPS age key, `tpm-owner-auth`, shared Tailscale auth key)
+  are restored automatically on install.
 
 ### Step-by-step procedure
 
-1. **Add repo configuration:**
-   - Extend `modules/disko.nix` with optional `luks ? false` support.
-   - Create `modules/tags/luks/` with the `luks` and `initrd-ssh` Clan
-     generators, initrd networking, initrd SSH on port `2222`, and an assertion
-     that the machine's Disko root partition is LUKS-encrypted.
-   - Enable `luks = true` in `machines/acer/disko.nix`, add `ax88179_178a` and
-     `xhci_pci` to `boot.initrd.availableKernelModules` in
-     `machines/acer/configuration.nix`, remove `acer` from `tags.acme`, and add
-     `"acer"` to `tags.luks` in `inventory/data.nix`.
-   - Add `overlays/unlock_host/` and wire `unlock-host` into `flake.nix`
-     (`overlays`, `packages`, and `devShells.default`).
+1. **Verify host configuration:**
+   - LUKS2 encryption is enabled unconditionally for all hosts via
+     `modules/disko.nix` and `modules/tags/luks.nix` (imported by
+     `modules/tags/all.nix`).
+   - Confirm `machines/<host>/disko.nix` points to the host's disk ID (and sets
+     `pbkdfMemory` if the host has limited RAM).
+   - Confirm `machines/<host>/configuration.nix` lists the wired NIC driver(s)
+     in `boot.initrd.availableKernelModules` and any applicable `machine.*`
+     flags.
 2. **Validate configuration locally:**
    - Format and lint changed files (`alejandra`, `prettier`, `shellcheck`).
    - Verify the NixOS configuration for `acer` evaluates and builds cleanly

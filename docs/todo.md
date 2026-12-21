@@ -52,6 +52,12 @@ were never encrypted to any machine key, so they do not need rotation):
   - Revoke or rotate the pre-LUKS reusable Tailscale auth key once all nodes are
     re-enrolled.
 
+- [ ] **5. Cloudflare API token (`caddy-cloudflare`)**
+  - Although rolled once during PR #716, the token is still encrypted to the
+    pre-LUKS `aria` and `ilex` machine age keys. Rotate it once more (and revoke
+    the previous token) after rotating the `aria` and `ilex` machine SOPS age
+    keys in step 1 (see [Caddy HTTPS](caddy.md)).
+
 ## Future upgrades
 
 - [ ] **Post-quantum hybrid SSH CA and host keys (`mldsa44-ed25519`)**

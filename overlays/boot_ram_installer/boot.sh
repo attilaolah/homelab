@@ -41,8 +41,16 @@ grub-editenv "$work/grubenv" set 'next_entry=NixOS RAM Installer'
 ssh -T "root@$ip" "cat > /boot/grub/grubenv" < "$work/grubenv"
 
 echo "Scheduled one-shot GRUB boot into 'NixOS RAM Installer'; rebooting $machine..."
-ssh -T "root@$ip" "systemctl reboot" || true
+# OpenSSH exits 255 when the remote host closes the connection during reboot.
+rc=0
+ssh -T "root@$ip" "systemctl reboot" || rc=$?
+if [[ $rc -ne 0 && $rc -ne 255 ]]; then
+  echo "Failed to trigger reboot on $machine (ssh exit code $rc)" >&2
+  exit "$rc"
+fi
 
+# Only one machine is reimaged at a time on the trusted LAN, so checking the
+# RAM installer hostname on the expected IP is sufficient before installing.
 echo
 echo "Once $machine boots into RAM (~20-30s), verify with:"
 echo "  ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@$ip hostname"
