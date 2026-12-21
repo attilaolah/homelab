@@ -17,23 +17,23 @@ adding the next:
    `unlock-host <machine>` helper (which runs
    `systemd-tty-ask-password-agent --watch` over SSH) or manual `ssh -p 2222`
    backed by a non-deployed Clan passphrase secret.
-2. **Clevis + temporary workstation Tang (`acer`).** Enable
-   `boot.initrd.clevisLuksAskpass` with `useTang = true` (matching the
-   workstation `home` configuration), bind `acer`'s LUKS2 header to an on-demand
-   Tang server managed on the operator workstation, and verify both automatic
-   unlock (Tang running) and SSH fallback (Tang stopped).
-3. **Host-by-host cluster rollout.** Convert the remaining hosts one at a time,
+2. **Host-by-host cluster rollout.** Convert the remaining hosts one at a time,
    stripping old service tags as hosts are migrated so we can selectively add
-   services back on top of LUKS.
-4. **In-cluster Shamir-shared Clevis/Tang and stack simplification (future).**
-   Run Tang servers on a subset of cluster nodes and rebind each machine's LUKS2
-   header with a Clevis SSS threshold pin across those Tang servers. Single-node
-   reboots then unlock unattended using surviving peers, while a full-cluster
-   cold boot cannot reach threshold and still requires manual operator unlock.
-   The legacy double-encryption and PKI components (TPM 1.2 PKI, OpenBao,
-   ACME/Lego, and `gocryptfs`) were removed in PR #716 so the cluster can adopt
-   Clan's built-in PKI support; any component needed later can be restored from
-   that PR's git history.
+   services back on top of LUKS. (Completed for all 10 hosts in PR #716.)
+3. **In-cluster HA Tang + Clevis unattended unlock (`acer` first).** Run a
+   4-node Keepalived HA Tang cluster behind VIP `192.168.1.54:7654` with
+   TPM 1.2-sealed keys (see [`docs/tang.md`](tang.md)), enable
+   `boot.initrd.clevisLuksAskpass` with `useTang = true` in
+   `modules/tags/luks.nix`, and bind each host's LUKS2 root volume to the VIP
+   via `clevis-bind <machine>` (starting with `acer`). Single-node reboots then
+   unlock unattended while full-cluster cold boots still require operator
+   fallback unlock via `unlock-host`.
+4. **Future hardening (optional).** If needed later, replace the single shared
+   VIP pin with a Clevis SSS threshold pin across multiple independent Tang
+   servers. The legacy double-encryption and PKI components (TPM 1.2 PKI,
+   OpenBao, ACME/Lego, and `gocryptfs`) were removed in PR #716 so the cluster
+   can adopt Clan's built-in PKI support; any component needed later can be
+   restored from that PR's git history.
 
 ## Architecture
 
@@ -149,11 +149,10 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
   LUKS2 full-disk encryption still protects all data at rest against offline
   disk theft or hardware disposal, which is strictly stronger than an
   unencrypted root partition.
-- **Emergency-fallback role of SSH unlock:** Once Clevis/Tang handles normal
-  unattended reboots (Phases 2 and 4), remote SSH unlock via `unlock-host` is
-  meant strictly as an emergency fallback—used only when the operator can
-  physically verify on-site that the machine and its enclosure have not been
-  tampered with.
+- **Emergency-fallback role of SSH unlock:** With Clevis/Tang handling normal
+  unattended reboots, remote SSH unlock via `unlock-host` is meant strictly as
+  an emergency fallback—used only when the operator can physically verify
+  on-site that the machine and its enclosure have not been tampered with.
 - **RAM installer enrollment (`boot-ram-installer`):** `boot-ram-installer` is
   an emergency/enrollment helper used only on the trusted LAN while reimaging
   **one machine at a time**. Under that constraint, verifying that the target IP
@@ -231,25 +230,50 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
      `ssh -tt -p 2222 root@192.168.1.122 /bin/systemd-tty-ask-password-agent --watch`
      unlock works as well.
 
-## Preparing for Phase 2 (Clevis + temporary Tang)
+## Enrolling a host in Clevis + HA Tang (e.g. `acer`)
 
-Once Phase 1 is verified on `acer`:
+`modules/tags/luks.nix` enables `boot.initrd.clevisLuksAskpass` (`useTang = true`)
+and installs `pkgs.clevis` on all hosts. Because `clevis-luks-askpass` ignores
+LUKS headers without Clevis tokens and runs in parallel with initrd SSH, hosts
+can be updated and enrolled one at a time without breaking SSH unlock.
 
-1. Enable Clevis askpass in `modules/tags/luks.nix`:
-   ```nix
-   boot.initrd.clevisLuksAskpass = {
-     enable = true;
-     useTang = true;
-   };
-   ```
-   and install `pkgs.clevis` (or invoke it ephemerally) for binding.
-2. Deploy with `clan machines update --build-host localhost acer`.
-3. Start the temporary on-demand Tang server on `home` and bind `acer`'s LUKS2
-   partition:
+1. **Deploy the updated initrd (with Clevis askpass) to the target host:**
+
    ```sh
-   clevis luks bind -d /dev/disk/by-partlabel/disk-main-b20103bb68db4c76b5ff9f863246ac40-root tang '{"url":"http://<tang-host>:<port>"}'
+   nix develop . -c clan machines update acer --build-host localhost
    ```
-4. Test both reboot paths:
-   - Tang server up -> unattended unlock without SSH intervention.
-   - Tang server stopped -> falls back cleanly to `unlock-host acer` / SSH port
-     `2222`.
+
+2. **Bind the host's LUKS2 root volume to the HA Tang VIP (`192.168.1.54:7654`):**
+
+   ```sh
+   nix develop . -c clevis-bind acer
+   ```
+
+   `clevis-bind` computes the SHA-256 thumbprint (`thp`) locally from the cold
+   shared Clan secret `tang-keys/sig.jwk` (no TOFU), reads the host's cold
+   `luks/passphrase` locally, pipes it over stdin to `clevis luks bind -k -` on
+   the target host (never writing the passphrase to disk or passing it as a CLI
+   argument), and refuses if an existing Clevis binding is already present.
+   Keyslot `0` (`luks/passphrase`) remains intact for emergency SSH/console
+   unlock.
+
+3. **Verify unattended reboot:**
+
+   ```sh
+   nix develop . -c clan ssh acer -c systemctl reboot
+   ```
+
+   Confirm `acer` boots straight into stage-2 without requiring `unlock-host`,
+   and verify `clevis luks list -d /dev/disk/by-partlabel/disk-main-b20103bb68db4c76b5ff9f863246ac40-root`
+   shows the `tang '{"url":"http://192.168.1.54:7654"}'` binding.
+
+4. **Verify fallback unlock (optional / recommended on first host):**
+
+   Temporarily stop `tangd.socket` on the active Tang nodes (or test during a
+   Tang outage), reboot `acer`, and confirm `unlock-host acer` still unlocks
+   stage-1 cleanly over SSH port `2222`.
+
+5. **Roll out to the remaining hosts:**
+
+   Repeat steps 1–3 one host at a time for the remaining machines once `acer` is
+   verified.

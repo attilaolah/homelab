@@ -29,6 +29,7 @@
 
     overlays = [
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
+      (import ./overlays/clevis_bind {inherit clan-core machineData;})
       (import ./overlays/tang_seal {inherit clan-core machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
@@ -67,6 +68,7 @@
         {
           inherit
             (pkgs)
+            clevis-bind
             tang-seal
             unlock-host
             ;
@@ -105,6 +107,7 @@
               prek
 
               # 1st party (overlays)
+              clevis-bind
               tang-seal
               unlock-host
             ])

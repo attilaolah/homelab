@@ -46,7 +46,14 @@
     };
   };
 
+  environment.systemPackages = [pkgs.clevis];
+
   boot.initrd = {
+    clevisLuksAskpass = {
+      enable = true;
+      useTang = true;
+    };
+
     network = {
       flushBeforeStage2 = true;
       ssh = {
