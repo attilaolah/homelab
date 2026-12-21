@@ -37,7 +37,7 @@ notice-rgx = "(^|\\n)(# )?SPDX-FileCopyrightText: 2026 Attila Oláh\\n(# )?SPDX-
 
 [tool.pytest]
 addopts = [
-    "--cov=overlays",
+    "--cov=.",
     "--cov-branch",
     "--cov-report=term-missing",
     "--cov-fail-under=100",
@@ -48,7 +48,15 @@ testpaths = ["overlays"]
 [tool.coverage.run]
 branch = true
 omit = ["**/test_*.py"]
+relative_files = true
 
 [tool.coverage.report]
 fail_under = 100
 show_missing = true
+
+[tool.uv]
+managed = false
+no-build = true
+offline = true
+python-downloads = "never"
+python-preference = "only-system"

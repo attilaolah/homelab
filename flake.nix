@@ -34,6 +34,13 @@
         inherit system;
         inherit overlays;
       };
+    pythonFor = pkgs:
+      pkgs.python315.withPackages (ps:
+        with ps; [
+          pexpect
+          pytest
+          pytest-cov
+        ]);
     clan = clan-core.lib.clan {
       inherit self;
       imports = [./clan.nix];
@@ -70,21 +77,23 @@
       forAllSystems
       (system: let
         pkgs = pkgsForSystem system;
+        ciPackages =
+          [(pythonFor pkgs)]
+          ++ (with pkgs; [
+            pyright
+            ruff
+            ty
+          ]);
       in {
+        ci = pkgs.mkShell {
+          packages = ciPackages;
+        };
+
         default = pkgs.mkShell {
           packages =
             [clan-core.packages.${system}.clan-cli]
+            ++ ciPackages
             ++ (with pkgs; [
-              # Python & tools
-              (python315.withPackages (ps:
-                with ps; [
-                  pexpect
-                  pytest
-                  pytest-cov
-                ]))
-              pyright
-              ty
-
               prek
 
               # 1st party (overlays)
