@@ -190,7 +190,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 2. **Validate configuration locally:**
    - Format and lint changed files (`alejandra`, `prettier`, `shellcheck`).
    - Verify the NixOS configuration for `acer` evaluates and builds cleanly
-     (`rom build .#nixosConfigurations.acer.config.system.build.toplevel`).
+     (`nix build .#nixosConfigurations.acer.config.system.build.toplevel`).
 3. **Generate and verify Clan secrets for `acer`:**
    - Run `clan vars generate acer`.
    - Verify `vars/per-machine/acer/luks/passphrase` does **not** include `acer`

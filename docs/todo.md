@@ -19,16 +19,17 @@ Rotate the **machine age keys first**, then rotate every secret that was
 encrypted to them (`luks/passphrase` and `openssh-ca` use `deploy = false` and
 were never encrypted to any machine key, so they do not need rotation):
 
-- [ ] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
-  - Rotate each migrated machine's `/var/lib/sops-nix/key.txt` age keypair
-    first, re-encrypt per-machine and shared secrets for the new recipients,
-    deploy the new keys onto the LUKS-encrypted disks, and remove the old keys.
-  - Note upstream Clan tracking for post-quantum hybrid age keys before
-    migrating backends or adding new machines:
-    - [clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338) —
-      post-quantum hybrid age keys (open PR)
-    - [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483) —
-      conflict between new post-quantum and legacy machine keys (open issue)
+- [x] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
+  - Completed in PR #722 (see [Security](security.md)): rotated the operator
+    backup age key and all 10 machine SOPS age keys to post-quantum hybrid
+    (`age1pq1…`) keys, deployed the new machine keys onto the LUKS-encrypted
+    disks, rotated all secrets onto the new `ky1024_cv448` GPG encryption subkey
+    (with fresh DEKs), and added a `no-classical-age-keys` `prek` hook.
+  - Note: upstream Clan tracking for post-quantum hybrid age keys
+    ([clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338),
+    [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483)) only
+    affects Clan's native `age` backend; the `sops` backend already supports
+    `age1pq1…` keys cleanly.
 
 - [ ] **2. Root passwords (`user-password-root`)**
   - Regenerate for all 10 migrated hosts:
@@ -85,8 +86,8 @@ were never encrypted to any machine key, so they do not need rotation):
 
 - [ ] **Remaining cluster rollout & stack simplification**
   - Onboard the remaining 10–12 hosts directly onto LUKS.
-  - Roll out Clevis + temporary Tang, then in-cluster Shamir-shared Tang (see
-    [LUKS full-disk encryption](luks.md)).
+  - Optionally migrate from the shared HA Tang VIP to a Clevis SSS threshold pin
+    across independent Tang servers (see [LUKS full-disk encryption](luks.md)).
   - Legacy TPM PKI, OpenBao, and ACME/Lego (and `gocryptfs`) components were
     removed in PR #716; anything still needed later can be restored from that
     PR's git history. Adopt Clan's built-in PKI support once needed.

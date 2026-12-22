@@ -57,14 +57,16 @@ subnet, as well as the automatic link-local `fe80::/10` subnet.
 ## 🧑‍💻️ Dev/Ops
 
 The easiest way to get the required dependencies is to have `nix` and `direnv` configured. Entering the repo will
-execute the `.envrc` file, which in turn will activate devenv to build the required dependencies.
+execute the `.envrc` file, which activates the Nix flake development shell (`use flake`) to build the required
+dependencies.
 
-Without `direnv`, one would need to manually run `nix flake develop` to enter the development shell.
+Without `direnv`, one would need to manually run `nix develop` to enter the development shell.
 
 Operational docs:
 
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)
 - [LUKS full-disk encryption](docs/luks.md)
+- [Security and SOPS key management](docs/security.md)
 - [Tailscale onboarding](docs/tailscale.md)
 - [Tang HA (TPM-sealed VIP)](docs/tang.md)
 - [TODO & post-LUKS rotation checklist](docs/todo.md)

@@ -1,6 +1,7 @@
 # Agent Guidance
 
 - Every shell snippet longer than four lines must live in a separate `.sh` file.
+- Use `nix` in documentation, but prefer `rom` over `nix` in interactive sessions.
 
 ## Formatting and checks
 
