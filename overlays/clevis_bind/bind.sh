@@ -8,22 +8,12 @@ if [[ $# -ne 1 ]]; then
 fi
 
 machine=$1
-machines=(@machinesEscaped@)
+ip="$(jq -er --arg m "$machine" '.[$m]' "@machinesJson@" 2>/dev/null)" || {
+  echo "Unknown machine: $machine" >&2
+  exit 2
+}
 tang_host=@tangHost@
 tang_url=@tangUrl@
-
-matched=0
-for host in "${machines[@]}"; do
-  if [[ "$host" == "$machine" ]]; then
-    matched=1
-    break
-  fi
-done
-
-if [[ $matched -ne 1 ]]; then
-  echo "Unknown machine '$machine' (known: ${machines[*]})" >&2
-  exit 2
-fi
 
 sig_jwk="$(clan vars get "$tang_host" tang-keys/sig.jwk)"
 if [[ -z "$sig_jwk" ]]; then
@@ -43,33 +33,38 @@ if [[ -z "$passphrase" ]]; then
   exit 1
 fi
 
-# Pipe the cold LUKS passphrase via builtin printf; never written to disk or passed in argv.
 # shellcheck disable=SC2016
-printf '%s\n' "$passphrase" | clan ssh "$machine" -c bash -c '
-  set -euo pipefail
-  tang_url=$1
-  tang_thp=$2
+remote_script='
+set -euo pipefail
+tang_url=$1
+tang_thp=$2
 
-  if ! command -v clevis >/dev/null 2>&1; then
-    echo "clevis is not installed on $(hostname); deploy first with: clan machines update $(hostname) --build-host localhost" >&2
-    exit 1
-  fi
+if ! command -v clevis >/dev/null 2>&1; then
+  echo "clevis is not installed on $(hostname); deploy first with: clan machines update $(hostname) --build-host localhost" >&2
+  exit 1
+fi
 
-  dev="$(cryptsetup status cryptroot | sed -n "s/^[[:space:]]*device:[[:space:]]*//p")"
-  if [[ -z "$dev" || ! -b "$dev" ]]; then
-    echo "Could not resolve LUKS backing device for cryptroot" >&2
-    exit 1
-  fi
+dev="$(cryptsetup status cryptroot | sed -n "s/^[[:space:]]*device:[[:space:]]*//p")"
+if [[ -z "$dev" || ! -b "$dev" ]]; then
+  echo "Could not resolve LUKS backing device for cryptroot" >&2
+  exit 1
+fi
 
-  existing="$(clevis luks list -d "$dev")"
-  if [[ -n "$existing" ]]; then
-    echo "Refusing to bind $dev: existing Clevis binding(s) found:" >&2
-    printf "%s\n" "$existing" >&2
-    exit 1
-  fi
+existing="$(clevis luks list -d "$dev")"
+if [[ -n "$existing" ]]; then
+  echo "Refusing to bind $dev: existing Clevis binding(s) found:" >&2
+  printf "%s\n" "$existing" >&2
+  exit 1
+fi
 
-  cfg="$(printf "{\"url\":\"%s\",\"thp\":\"%s\"}" "$tang_url" "$tang_thp")"
-  clevis luks bind -d "$dev" -k - tang "$cfg"
-  echo "Bound $dev:"
-  clevis luks list -d "$dev"
-' _ "$tang_url" "$tang_thp"
+cfg="$(printf "{\"url\":\"%s\",\"thp\":\"%s\"}" "$tang_url" "$tang_thp")"
+clevis luks bind -d "$dev" -k - tang "$cfg"
+echo "Bound $dev:"
+clevis luks list -d "$dev"
+'
+
+printf -v remote_cmd 'bash -c %q _ %q %q' "$remote_script" "$tang_url" "$tang_thp"
+
+# Pipe the cold LUKS passphrase via builtin printf; never written to disk or passed in argv.
+# Use ssh directly (not `clan ssh`, which swallows non-zero exit codes on key-based auth).
+printf '%s\n' "$passphrase" | ssh -T "root@$ip" "$remote_cmd"

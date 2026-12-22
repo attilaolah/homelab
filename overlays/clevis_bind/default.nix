@@ -4,6 +4,9 @@
 }: final: prev: let
   template = import ../../modules/lib/template.nix;
   tangHosts = builtins.sort builtins.lessThan (machineData.tags.tang or []);
+  machinesJson = final.writeText "clevis-bind-machines.json" (
+    builtins.toJSON (final.lib.mapAttrs (_: machine: machine.ip) machineData.machines)
+  );
 in
   prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
     clevis-bind = final.writeShellApplication {
@@ -13,9 +16,11 @@ in
         ++ (with final; [
           coreutils
           jose
+          jq
+          openssh
         ]);
       text = template ./bind.sh {
-        machinesEscaped = final.lib.escapeShellArgs (builtins.sort builtins.lessThan (builtins.attrNames machineData.machines));
+        machinesJson = "${machinesJson}";
         tangHost = final.lib.escapeShellArg (builtins.head tangHosts);
         tangUrl = final.lib.escapeShellArg "http://192.168.1.54:7654";
       };
