@@ -1,0 +1,28 @@
+{
+  clan-core,
+  machineData,
+}: final: prev: let
+  template = import ../../modules/lib/template.nix;
+  tangHosts = builtins.sort builtins.lessThan (machineData.tags.tang or []);
+  machinesJson = final.writeText "clevis-bind-machines.json" (
+    builtins.toJSON (final.lib.mapAttrs (_: machine: machine.ip) machineData.machines)
+  );
+in
+  prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
+    clevis-bind = final.writeShellApplication {
+      name = "clevis-bind";
+      runtimeInputs =
+        [clan-core.packages.${final.stdenv.hostPlatform.system}.clan-cli]
+        ++ (with final; [
+          coreutils
+          jose
+          jq
+          openssh
+        ]);
+      text = template ./bind.sh {
+        machinesJson = "${machinesJson}";
+        tangHost = final.lib.escapeShellArg (builtins.head tangHosts);
+        tangUrl = final.lib.escapeShellArg "http://192.168.1.54:7654";
+      };
+    };
+  }

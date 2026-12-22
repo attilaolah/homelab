@@ -29,6 +29,7 @@
 
     overlays = [
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
+      (import ./overlays/clevis_bind {inherit clan-core machineData;})
       (import ./overlays/tang_seal {inherit clan-core machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
@@ -67,15 +68,16 @@
         {
           inherit
             (pkgs)
-            tang-seal
             unlock-host
             ;
         }
-        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit
             (pkgs)
             boot-ram-installer
+            clevis-bind
             ram-installer
+            tang-seal
             ;
         });
 
@@ -105,11 +107,12 @@
               prek
 
               # 1st party (overlays)
-              tang-seal
               unlock-host
             ])
-            ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [
+            ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
               boot-ram-installer
+              clevis-bind
+              tang-seal
             ]);
         };
       });
