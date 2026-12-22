@@ -100,10 +100,7 @@
         };
 
         default = pkgs.mkShell {
-          env = {
-            SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
-            SOPS_PGP_FP = "BF2E475974D388E0E30C960407E6C0643FD142C3";
-          };
+          env.SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
 
           packages =
             [clan-core.packages.${system}.clan-cli]

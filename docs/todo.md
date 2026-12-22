@@ -20,11 +20,11 @@ encrypted to them (`luks/passphrase` and `openssh-ca` use `deploy = false` and
 were never encrypted to any machine key, so they do not need rotation):
 
 - [x] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
-  - Completed in PR #722 (see [Security](security.md)): rotated the operator
-    backup age key and all 10 machine SOPS age keys to post-quantum hybrid
-    (`age1pq1…`) keys, deployed the new machine keys onto the LUKS-encrypted
-    disks, rotated all secrets onto the new `ky1024_cv448` GPG encryption subkey
-    (with fresh DEKs), and added a `no-classical-age-keys` `prek` hook.
+  - Completed in PR #722 (see [Security](security.md)): rotated the operator age
+    key and all 10 machine SOPS age keys to post-quantum hybrid (`age1pq1…`)
+    keys, deployed the new machine keys onto the LUKS-encrypted disks, rotated
+    all secrets onto the new `ky1024_cv448` GPG encryption subkey (with fresh
+    DEKs), and added a `no-classical-age-keys` `prek` hook.
   - Note: upstream Clan tracking for post-quantum hybrid age keys
     ([clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338),
     [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483)) only
