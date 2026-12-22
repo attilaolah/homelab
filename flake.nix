@@ -100,10 +100,13 @@
         };
 
         default = pkgs.mkShell {
+          env.SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+
           packages =
             [clan-core.packages.${system}.clan-cli]
             ++ ciPackages
             ++ (with pkgs; [
+              gnupg_25_experimental
               prek
 
               # 1st party (overlays)
