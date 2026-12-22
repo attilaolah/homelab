@@ -62,11 +62,14 @@
           setNixPath = false;
         };
 
-        system.tools = {
-          nixos-build-vms.enable = false;
-          nixos-generate-config.enable = false;
-          nixos-option.enable = false;
-          nixos-rebuild.enable = false;
+        system = {
+          stateVersion = "26.05";
+          tools = {
+            nixos-build-vms.enable = false;
+            nixos-generate-config.enable = false;
+            nixos-option.enable = false;
+            nixos-rebuild.enable = false;
+          };
         };
 
         environment = {
@@ -114,8 +117,6 @@
         ];
 
         zramSwap.enable = true;
-
-        system.stateVersion = "26.05";
       })
     ];
   };
