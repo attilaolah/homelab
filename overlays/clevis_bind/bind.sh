@@ -25,40 +25,27 @@ if [[ $matched -ne 1 ]]; then
   exit 2
 fi
 
-umask 077
-work="$(mktemp -d "/tmp/clevis-bind-$machine.XXXXXX")"
-passphrase="$work/passphrase"
-sig_jwk="$work/sig.jwk"
-
-cleanup() {
-  rm -rf "$work"
-}
-trap cleanup EXIT
-
-clan vars get "$tang_host" tang-keys/sig.jwk > "$sig_jwk"
-if [[ ! -s "$sig_jwk" ]]; then
+sig_jwk="$(clan vars get "$tang_host" tang-keys/sig.jwk)"
+if [[ -z "$sig_jwk" ]]; then
   echo "Missing shared tang-keys/sig.jwk; provision Tang keys first" >&2
   exit 1
 fi
 
-tang_thp="$(jose jwk thp -i "$sig_jwk")"
+tang_thp="$(printf '%s' "$sig_jwk" | jose jwk thp -i-)"
 if [[ ! "$tang_thp" =~ ^[A-Za-z0-9_-]+$ ]]; then
   echo "Unexpected Tang signing key thumbprint: $tang_thp" >&2
   exit 1
 fi
 
-clan vars get "$machine" luks/passphrase > "$passphrase"
-if [[ ! -s "$passphrase" ]]; then
+passphrase="$(clan vars get "$machine" luks/passphrase | tr -d '\r\n')"
+if [[ -z "$passphrase" ]]; then
   echo "Missing luks/passphrase for $machine" >&2
   exit 1
 fi
 
-# Pipe the cold LUKS passphrase on stdin; it is never written to disk or passed as a CLI argument on the host.
+# Pipe the cold LUKS passphrase via builtin printf; never written to disk or passed in argv.
 # shellcheck disable=SC2016
-{
-  tr -d '\r\n' < "$passphrase"
-  printf '\n'
-} | clan ssh "$machine" -c bash -c '
+printf '%s\n' "$passphrase" | clan ssh "$machine" -c bash -c '
   set -euo pipefail
   tang_url=$1
   tang_thp=$2
