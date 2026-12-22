@@ -36,7 +36,14 @@ in {
       };
     })
 
-    (lib.mkIf (cfg.tpm == "1.2") {
+    (lib.mkIf (cfg.tpm == "1.2") (let
+      # Seed Trousers's SRK persistent storage mapping if wiped (e.g. after OS reinstall),
+      # preserving TPM ownership taken with --srk-well-known (TPM_AUTH_ALWAYS).
+      trousersSystemData = pkgs.runCommand "trousers-system.data.auth" {} ''
+        ${pkgs.gnutar}/bin/tar -xOzf ${pkgs.trousers.src} \
+          trousers-${pkgs.trousers.version}/dist/system.data.auth > "$out"
+      '';
+    in {
       environment.systemPackages = [pkgs.tpm-tools];
 
       clan.core.vars.generators.tpm-owner-auth = {
@@ -60,7 +67,13 @@ in {
           SUBSYSTEM=="tpmrm", KERNEL=="tpmrm[0-9]*", GROUP="tss", MODE="0660"
         '';
       };
-    })
+
+      systemd.services.tcsd.preStart = ''
+        if [ ! -s /var/lib/tpm/system.data ]; then
+          ${pkgs.coreutils}/bin/install -m 0600 ${trousersSystemData} /var/lib/tpm/system.data
+        fi
+      '';
+    }))
 
     (lib.mkIf (cfg.tpm == "2.0") {
       security.tpm2.enable = true;

@@ -29,6 +29,7 @@
 
     overlays = [
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
+      (import ./overlays/tang_seal {inherit clan-core machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
 
@@ -66,6 +67,7 @@
         {
           inherit
             (pkgs)
+            tang-seal
             unlock-host
             ;
         }
@@ -103,6 +105,7 @@
               prek
 
               # 1st party (overlays)
+              tang-seal
               unlock-host
             ])
             ++ nixpkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [

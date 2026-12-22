@@ -22,6 +22,13 @@ let
       "aria"
       "ilex"
     ];
+    # Highly available Tang servers behind VIP 192.168.1.54:7654 (TPM 1.2-sealed keys).
+    tang = [
+      "acer"
+      "hoya"
+      "inga"
+      "iris"
+    ];
   };
 
   # Machines that are on the internal network.
