@@ -11,6 +11,7 @@ in
   prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
     clevis-bind = final.writeShellApplication {
       name = "clevis-bind";
+      runtimeEnv.SOPS_GPG_EXEC = final.lib.getExe final.gnupg_25_experimental;
       runtimeInputs =
         [clan-core.packages.${final.stdenv.hostPlatform.system}.clan-cli]
         ++ (with final; [
