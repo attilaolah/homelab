@@ -56,11 +56,9 @@ subnet, as well as the automatic link-local `fe80::/10` subnet.
 
 ## 🧑‍💻️ Dev/Ops
 
-The easiest way to get the required dependencies is to have `nix` and `direnv` configured. Entering the repo will
-execute the `.envrc` file, which activates the Nix flake development shell (`use flake`) to build the required
-dependencies.
-
-Without `direnv`, one would need to manually run `nix develop` to enter the development shell.
+All commands in this repository's documentation must be run from inside the `direnv` development shell. With `nix` and
+`direnv` configured, entering the repository executes `.envrc`, which activates the Nix flake development shell
+(`use flake`) and loads local environment configuration. After modifying `.envrc` or `flake.nix`, run `direnv reload`.
 
 Operational docs:
 

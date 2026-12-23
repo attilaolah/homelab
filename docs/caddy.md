@@ -24,7 +24,7 @@ Read** and **Zone / DNS / Edit** permissions. From a local interactive terminal
 in this repository, generate the shared Clan variable for the Caddy hosts:
 
 ```sh
-nix develop . -c clan vars generate aria ilex --generator caddy-cloudflare --regenerate
+clan vars generate aria ilex --generator caddy-cloudflare --regenerate
 ```
 
 `--regenerate` requests a new value for the persistent prompt, including if a
@@ -42,7 +42,7 @@ Caddy cannot start if its credential is absent.
 After generating the token, deploy both peers:
 
 ```sh
-nix develop . -c clan machines update aria ilex
+clan machines update aria ilex
 ```
 
 To rotate, create a replacement token with the same limited scope, rerun the

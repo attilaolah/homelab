@@ -48,7 +48,7 @@ locked after a full-cluster cold boot.
    key):
 
    ```sh
-   nix develop . -c clan vars generate hoya --generator tang-keys
+   clan vars generate hoya --generator tang-keys
    ```
 
    Verify `vars/shared/tang-keys/{sig,exc}.jwk` exist and have **no** `machines/`
@@ -59,7 +59,7 @@ locked after a full-cluster cold boot.
 
    ```sh
    for host in hoya inga iris acer; do
-     nix develop . -c tang-seal "$host"
+     tang-seal "$host"
    done
    ```
 
@@ -68,7 +68,7 @@ locked after a full-cluster cold boot.
 3. **Commit the generated vars, then deploy the 4 Tang hosts:**
 
    ```sh
-   nix develop . -c clan machines update hoya inga iris acer --build-host localhost
+   clan machines update hoya inga iris acer --build-host localhost
    ```
 
 4. **Verify VIP, socket activation, and RAM wipe:**
@@ -78,5 +78,5 @@ locked after a full-cluster cold boot.
    curl -fsS http://192.168.1.54:7654/adv | jq .
 
    # Confirm /run/tang was populated on the active node and clears after 2 min:
-   nix develop . -c clan ssh hoya -c 'ls -la /run/tang && systemctl list-timers tang-wipe.timer'
+   clan ssh hoya -c 'ls -la /run/tang && systemctl list-timers tang-wipe.timer'
    ```

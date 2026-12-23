@@ -81,8 +81,7 @@
             ;
         });
 
-    # Add the Clan cli tool to the dev shell.
-    # Use "nix develop" to enter the dev shell.
+    # Add the Clan cli tool to the dev shell (activated via direnv / .envrc).
     devShells =
       forAllSystems
       (system: let
