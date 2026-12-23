@@ -132,7 +132,8 @@ Exposed as a package and included in `devShells.default` via
    waits for the `systemd-tty-ask-password-agent` prompt, sends the passphrase,
    and waits for the initrd SSH session to close as stage-1 switches root.
 
-Manual fallback if `unlock-host` is unavailable:
+Manual fallback if `unlock-host` is unavailable (run from the repository's
+`direnv` shell):
 
 ```sh
 clan vars get <machine> luks/passphrase
@@ -190,7 +191,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 2. **Validate configuration locally:**
    - Format and lint changed files (`alejandra`, `prettier`, `shellcheck`).
    - Verify the NixOS configuration for `acer` evaluates and builds cleanly
-     (`rom build .#nixosConfigurations.acer.config.system.build.toplevel`).
+     (`nix build .#nixosConfigurations.acer.config.system.build.toplevel`).
 3. **Generate and verify Clan secrets for `acer`:**
    - Run `clan vars generate acer`.
    - Verify `vars/per-machine/acer/luks/passphrase` does **not** include `acer`
@@ -240,13 +241,13 @@ can be updated and enrolled one at a time without breaking SSH unlock.
 1. **Deploy the updated initrd (with Clevis askpass) to the target host:**
 
    ```sh
-   nix develop . -c clan machines update acer --build-host localhost
+   clan machines update acer --build-host localhost
    ```
 
 2. **Bind the host's LUKS2 root volume to the HA Tang VIP (`192.168.1.54:7654`):**
 
    ```sh
-   nix develop . -c clevis-bind acer
+   clevis-bind acer
    ```
 
    `clevis-bind` computes the SHA-256 thumbprint (`thp`) locally from the cold
@@ -260,7 +261,7 @@ can be updated and enrolled one at a time without breaking SSH unlock.
 3. **Verify unattended reboot:**
 
    ```sh
-   nix develop . -c clan ssh acer -c systemctl reboot
+   clan ssh acer -c systemctl reboot
    ```
 
    Confirm `acer` boots straight into stage-2 without requiring `unlock-host`,

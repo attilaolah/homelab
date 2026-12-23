@@ -9,6 +9,7 @@
 in {
   unlock-host = final.writeShellApplication {
     name = "unlock-host";
+    runtimeEnv.SOPS_GPG_EXEC = final.lib.getExe final.gnupg_25_experimental;
     runtimeInputs =
       [clan-core.packages.${final.stdenv.hostPlatform.system}.clan-cli]
       ++ (with final; [

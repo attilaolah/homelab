@@ -39,3 +39,10 @@ name = "disallow tool.pytest.ini_options in pyproject.toml"
 entry = '^\s*\[?\s*tool\s*\.\s*pytest\s*\.\s*ini_options\b'
 language = "pygrep"
 files = '(^|/)pyproject\.toml$'
+
+[[repos.hooks]]
+id = "no-classical-age-keys"
+name = "disallow classical age public keys"
+entry = '\bage1(?!pq1)[a-z0-9]{20,}\b'
+language = "pygrep"
+types = ["text"]
