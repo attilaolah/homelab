@@ -59,12 +59,9 @@ need rotation):
     deployed sequentially to `aria` and `ilex`, restarted `caddy.service` on
     both peers, and revoked the previous token (see [Caddy HTTPS](caddy.md)).
 
-- [ ] **6. Initrd SSH host keys (`initrd-ssh`)**
-  - Added in PR #716 before PR #722 rotated the machine age keys, so all 10
-    `initrd-ssh/ssh_host_mldsa44_ed25519_key` private keys were encrypted to the
-    old classical machine age keys in git history.
-  - Regenerate for all 10 hosts
-    (`clan vars generate <host> --generator initrd-ssh --regenerate`) and deploy
+- [x] **6. Initrd SSH host keys (`initrd-ssh`)**
+  - Regenerated all 10 `initrd-ssh/ssh_host_mldsa44_ed25519_key` keypairs with
+    `clan vars generate <host> --generator initrd-ssh --regenerate` and deployed
     sequentially with `clan machines update <host> --build-host localhost`
     (`unlock-host` automatically pins the regenerated `.pub` files).
 
