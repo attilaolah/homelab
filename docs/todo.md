@@ -16,8 +16,9 @@ unshredded blocks would allow decrypting any secret ever encrypted to that
 machine's age key.
 
 Rotate the **machine age keys first**, then rotate every secret that was
-encrypted to them (`luks/passphrase` and `openssh-ca` use `deploy = false` and
-were never encrypted to any machine key, so they do not need rotation):
+encrypted to them (`luks/passphrase`, `openssh-ca`, and `tpm-owner-auth` use
+`deploy = false` and were never encrypted to any machine key, so they do not
+need rotation):
 
 - [x] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
   - Completed in PR #722 (see [Security](security.md)): rotated the operator age
@@ -31,12 +32,11 @@ were never encrypted to any machine key, so they do not need rotation):
     affects Clan's native `age` backend; the `sops` backend already supports
     `age1pq1…` keys cleanly.
 
-- [ ] **2. Root passwords (`user-password-root`)**
-  - Regenerate for all 10 migrated hosts:
-    ```sh
-    clan vars generate --regenerate --generator user-password-root
-    ```
-  - Deploy with `clan m update --build-host localhost`.
+- [x] **2. Root passwords (`user-password-root`)**
+  - Regenerated for all 10 migrated hosts (`acer`, `aloe`, `aria`, `hoya`,
+    `ilex`, `inga`, `iris`, `rosa`, `sida`, `unio`) with
+    `clan vars generate <host> --generator user-password-root --regenerate` and
+    deployed sequentially with `clan machines update <host> --build-host localhost`.
 
 - [ ] **3. SSH host keys (`openssh` and `openssh-cert`)**
   - Regenerate host keys (automatically re-signs `openssh-cert` using
@@ -45,19 +45,47 @@ were never encrypted to any machine key, so they do not need rotation):
     ```sh
     clan vars generate --regenerate --generator openssh
     ```
-  - Deploy with `clan m update --build-host localhost` and prune stale entries
-    from `~/.ssh/known_hosts` if needed.
+  - Deploy sequentially with `clan machines update <host> --build-host localhost`
+    and prune stale entries from `~/.ssh/known_hosts` if needed.
 
-- [ ] **4. Shared Tailscale auth key (and any other secrets previously encrypted
-      to these machines)**
-  - Revoke or rotate the pre-LUKS reusable Tailscale auth key once all nodes are
-    re-enrolled.
+- [ ] **4. Shared Tailscale auth key (`tailscale/auth-key`)**
+  - Rotate the pre-LUKS reusable Tailscale auth key
+    (`clan vars generate iris --generator tailscale --regenerate`), deploy
+    sequentially to all 10 hosts, and revoke the old auth key in the Tailscale
+    Admin Console.
+  - Confirm no stale pre-LUKS node entries remain authorized in the Tailscale
+    Admin Console (their old `/var/lib/tailscale/tailscaled.state` node keys
+    lived in cleartext on the pre-LUKS disks).
 
 - [ ] **5. Cloudflare API token (`caddy-cloudflare`)**
   - Although rolled once during PR #716, the token is still encrypted to the
     pre-LUKS `aria` and `ilex` machine age keys. Rotate it once more (and revoke
     the previous token) after rotating the `aria` and `ilex` machine SOPS age
     keys in step 1 (see [Caddy HTTPS](caddy.md)).
+
+- [ ] **6. Initrd SSH host keys (`initrd-ssh`)**
+  - Added in PR #716 before PR #722 rotated the machine age keys, so all 10
+    `initrd-ssh/ssh_host_mldsa44_ed25519_key` private keys were encrypted to the
+    old classical machine age keys in git history.
+  - Regenerate for all 10 hosts
+    (`clan vars generate <host> --generator initrd-ssh --regenerate`) and deploy
+    sequentially with `clan machines update <host> --build-host localhost`
+    (`unlock-host` automatically pins the regenerated `.pub` files).
+
+- [ ] **7. HA Tang keys and Clevis bindings (`tang-keys`, `tang/{key.sealed,keys.jwe}`,
+      and LUKS Clevis slots)**
+  - Added in PR #718 before PR #722, so `tang/{key.sealed,keys.jwe}` on `acer`,
+    `hoya`, `inga`, and `iris` were encrypted to the old classical machine age
+    keys in git history.
+  - Low risk for a disposed disk alone (unsealing `key.sealed` requires that
+    host's physical TPM 1.2), but if a Tang host's hardware/TPM and unshredded
+    disk are stolen together, `tpm_unsealdata -z` (no PCR binding) could unseal
+    the pre-#722 blobs from git history and recover the shared `tang-keys`.
+  - To close that path fully, rotate `tang-keys`
+    (`clan vars generate hoya --generator tang-keys --regenerate`), clear and
+    re-seal `tang/{key.sealed,keys.jwe}` on `acer`, `hoya`, `inga`, and `iris`
+    via `tang-seal`, deploy sequentially, and re-bind Clevis on all bound hosts
+    (`clevis luks unbind` + `clevis-bind`).
 
 ## Future upgrades
 
