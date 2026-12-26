@@ -53,11 +53,11 @@ need rotation):
     hosts with `clan machines update <host> --build-host localhost`. Existing
     post-LUKS node keys on encrypted disks remain valid without re-auth.
 
-- [ ] **5. Cloudflare API token (`caddy-cloudflare`)**
-  - Although rolled once during PR #716, the token is still encrypted to the
-    pre-LUKS `aria` and `ilex` machine age keys. Rotate it once more (and revoke
-    the previous token) after rotating the `aria` and `ilex` machine SOPS age
-    keys in step 1 (see [Caddy HTTPS](caddy.md)).
+- [x] **5. Cloudflare API token (`caddy-cloudflare`)**
+  - Replaced the `dorn.haus` Cloudflare API token with
+    `clan vars generate aria ilex --generator caddy-cloudflare --regenerate`,
+    deployed sequentially to `aria` and `ilex`, restarted `caddy.service` on
+    both peers, and revoked the previous token (see [Caddy HTTPS](caddy.md)).
 
 - [ ] **6. Initrd SSH host keys (`initrd-ssh`)**
   - Added in PR #716 before PR #722 rotated the machine age keys, so all 10

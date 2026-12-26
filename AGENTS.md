@@ -8,6 +8,9 @@
 - Always write bare commands in documentation and when suggesting commands to human operators (e.g.
   `clan machines update …`, never wrapped in `direnv` or `nix develop`), since operators always run commands inside the
   `direnv` shell.
+- `clan ssh <host> -c …` passes trailing arguments as `argv` to `exec` (not a shell string), always allocates a TTY, and
+  swallows non-zero exit codes on key-based auth. Wrap shell expressions in `clan ssh <host> -c bash -c '…'`, or use
+  direct `ssh` against the inventory IP when exit codes or piped stdin matter.
 
 ## Formatting and checks
 
