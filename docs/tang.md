@@ -78,5 +78,5 @@ locked after a full-cluster cold boot.
    curl -fsS http://192.168.1.54:7654/adv | jq .
 
    # Confirm /run/tang was populated on the active node and clears after 2 min:
-   clan ssh hoya -c 'ls -la /run/tang && systemctl list-timers tang-wipe.timer'
+   clan ssh hoya -c bash -c 'ls -la /run/tang && systemctl list-timers tang-wipe.timer'
    ```
