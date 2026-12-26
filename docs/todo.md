@@ -46,14 +46,12 @@ need rotation):
     sequentially with `clan machines update <host> --build-host localhost`, and
     refreshed `~/.ssh/known_hosts`.
 
-- [ ] **4. Shared Tailscale auth key (`tailscale/auth-key`)**
-  - Rotate the pre-LUKS reusable Tailscale auth key
-    (`clan vars generate iris --generator tailscale --regenerate`), deploy
-    sequentially to all 10 hosts, and revoke the old auth key in the Tailscale
-    Admin Console.
-  - Confirm no stale pre-LUKS node entries remain authorized in the Tailscale
-    Admin Console (their old `/var/lib/tailscale/tailscaled.state` node keys
-    lived in cleartext on the pre-LUKS disks).
+- [x] **4. Shared Tailscale auth key (`tailscale/auth-key`)**
+  - Replaced the pre-LUKS reusable Tailscale auth key with
+    `clan vars generate iris --generator tailscale --regenerate`, revoked the
+    old key in the Tailscale Admin Console, and deployed sequentially to all 10
+    hosts with `clan machines update <host> --build-host localhost`. Existing
+    post-LUKS node keys on encrypted disks remain valid without re-auth.
 
 - [ ] **5. Cloudflare API token (`caddy-cloudflare`)**
   - Although rolled once during PR #716, the token is still encrypted to the
