@@ -65,20 +65,13 @@ need rotation):
     sequentially with `clan machines update <host> --build-host localhost`
     (`unlock-host` automatically pins the regenerated `.pub` files).
 
-- [ ] **7. HA Tang keys and Clevis bindings (`tang-keys`, `tang/{key.sealed,keys.jwe}`,
+- [x] **7. HA Tang keys and Clevis bindings (`tang-keys`, `tang/{key.sealed,keys.jwe}`,
       and LUKS Clevis slots)**
-  - Added in PR #718 before PR #722, so `tang/{key.sealed,keys.jwe}` on `acer`,
-    `hoya`, `inga`, and `iris` were encrypted to the old classical machine age
-    keys in git history.
-  - Low risk for a disposed disk alone (unsealing `key.sealed` requires that
-    host's physical TPM 1.2), but if a Tang host's hardware/TPM and unshredded
-    disk are stolen together, `tpm_unsealdata -z` (no PCR binding) could unseal
-    the pre-#722 blobs from git history and recover the shared `tang-keys`.
-  - To close that path fully, rotate `tang-keys`
-    (`clan vars generate hoya --generator tang-keys --regenerate`), clear and
-    re-seal `tang/{key.sealed,keys.jwe}` on `acer`, `hoya`, `inga`, and `iris`
-    via `tang-seal`, deploy sequentially, and re-bind Clevis on all bound hosts
-    (`clevis luks unbind` + `clevis-bind`).
+  - Rotated shared `tang-keys`, cleared and re-sealed `tang/{key.sealed,keys.jwe}`
+    to the TPM 1.2 on `hoya`, `inga`, `iris`, and `acer` via `tang-seal`,
+    deployed sequentially and flushed `/run/tang` (`tang-wipe.service`), and
+    unbound/re-bound Clevis LUKS slots across all 10 hosts (`clevis luks unbind`
+    - `clevis-bind`, canary reboot verified on `acer`).
 
 ## Future upgrades
 
