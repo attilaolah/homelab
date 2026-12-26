@@ -38,15 +38,13 @@ need rotation):
     `clan vars generate <host> --generator user-password-root --regenerate` and
     deployed sequentially with `clan machines update <host> --build-host localhost`.
 
-- [ ] **3. SSH host keys (`openssh` and `openssh-cert`)**
-  - Regenerate host keys (automatically re-signs `openssh-cert` using
+- [x] **3. SSH host keys (`openssh` and `openssh-cert`)**
+  - Regenerated host keys (and automatically re-signed `openssh-cert` using
     `openssh-ca`, which has `deploy = false` and was never encrypted to any
-    machine key):
-    ```sh
-    clan vars generate --regenerate --generator openssh
-    ```
-  - Deploy sequentially with `clan machines update <host> --build-host localhost`
-    and prune stale entries from `~/.ssh/known_hosts` if needed.
+    machine key) for all 10 migrated hosts with
+    `clan vars generate <host> --generator openssh --regenerate`, deployed
+    sequentially with `clan machines update <host> --build-host localhost`, and
+    refreshed `~/.ssh/known_hosts`.
 
 - [ ] **4. Shared Tailscale auth key (`tailscale/auth-key`)**
   - Rotate the pre-LUKS reusable Tailscale auth key
