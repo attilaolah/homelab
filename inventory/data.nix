@@ -26,8 +26,9 @@ let
     acme_bootstrap = [
     ];
     # Machines running the Lego ACME client with Clan-managed SOPS account secrets.
-    # Provision via acme_client_bootstrap first, then move here after running `acme-provision`.
+    # Deploy via acme_client_bootstrap first, move here locally before running `acme-provision`, then deploy.
     acme_client = [
+      "acer"
     ];
     # Machines currently being bootstrapped into the "acme_client" tag.
     acme_client_bootstrap = [
