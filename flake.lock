@@ -7,16 +7,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1778225946,
-        "narHash": "sha256-UKOyHT0ZfLKTHcZGeND80fH8xoTfPvQZ40hJ+S3VcXg=",
+        "lastModified": 1798650344,
+        "narHash": "sha256-hz72hdxt8GGFYZgyfcH+gNU05jEreQz2eP5Qi/G38AY=",
         "owner": "attilaolah",
         "repo": "acme-eab",
-        "rev": "4bf0ce30647bb0e11fb10ea564f653cdccecb764",
+        "rev": "e6c3a28390bda3f731493acdb14cda7738ef4db2",
         "type": "github"
       },
       "original": {
         "owner": "attilaolah",
-        "ref": "v0.2.0",
+        "ref": "v0.3.0",
         "repo": "acme-eab",
         "type": "github"
       }

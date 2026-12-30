@@ -4,7 +4,7 @@
     nixpkgs-patcher.url = "github:gepbird/nixpkgs-patcher";
 
     acme-eab = {
-      url = "github:attilaolah/acme-eab/v0.2.0";
+      url = "github:attilaolah/acme-eab/v0.3.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     clan-core = {
