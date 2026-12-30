@@ -6,7 +6,14 @@
   ...
 }: let
   machineData = import (inputs.self + /inventory/data.nix);
+  pki = import (inputs.self + /modules/lib/pki.nix);
+  template = import (inputs.self + /modules/lib/template.nix);
 
+  crt = pki.cluster.ca.crt;
+  key = pki.cluster.ca.key;
+  cagen = pki.cluster.ca.gen;
+
+  acmeHosts = builtins.listToAttrs (map (machine: lib.nameValuePair machine machine) (machineData.tags.acme or []));
   lanHosts =
     lib.mapAttrs'
     (name: machine: lib.nameValuePair machine.ip [name "${name}.node.${config.networking.domain}"])
@@ -20,7 +27,51 @@ in {
     ./tailscale.nix
   ];
 
+  options.homelab = {
+    lan.ip4 = lib.mkOption {
+      type = lib.types.str;
+      description = "Primary LAN IPv4 address for this machine.";
+    };
+    acme.hosts = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      description = "ACME endpoint hostnames mapped to machine names.";
+    };
+  };
+
   config = {
+    homelab = {
+      acme.hosts = acmeHosts;
+      lan.ip4 = machineData.machines.${config.networking.hostName}.ip;
+    };
+
+    clan.core.vars.generators.${cagen} = {
+      share = true;
+      files.${key} = {
+        secret = true;
+        deploy = false;
+      };
+      files.${crt} = {
+        secret = false;
+        deploy = false;
+      };
+      runtimeInputs = [pkgs.openssl];
+      script = template ./tls_ca_generate.sh {
+        certificateFile = crt;
+        domain = config.networking.domain;
+        keyFile = key;
+      };
+    };
+
+    security.pki.certificateFiles =
+      lib.optional config.clan.core.vars.generators.${cagen}.files.${crt}.exists
+      config.clan.core.vars.generators.${cagen}.files.${crt}.path;
+
+    users.groups.tls = {};
+
+    systemd.tmpfiles.rules = [
+      "d ${pki.dir} 0755 root root - -"
+      "d ${pki.tls.dir} 0750 root tls - -"
+    ];
     networking = {
       hosts =
         lanHosts

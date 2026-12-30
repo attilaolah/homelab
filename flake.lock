@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "acme-eab": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798650344,
+        "narHash": "sha256-hz72hdxt8GGFYZgyfcH+gNU05jEreQz2eP5Qi/G38AY=",
+        "owner": "attilaolah",
+        "repo": "acme-eab",
+        "rev": "e6c3a28390bda3f731493acdb14cda7738ef4db2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "attilaolah",
+        "ref": "v0.3.0",
+        "repo": "acme-eab",
+        "type": "github"
+      }
+    },
     "clan-core": {
       "inputs": {
         "clan-site-framework": "clan-site-framework",
@@ -184,6 +205,7 @@
     },
     "root": {
       "inputs": {
+        "acme-eab": "acme-eab",
         "clan-core": "clan-core",
         "nixpkgs": "nixpkgs",
         "nixpkgs-patcher": "nixpkgs-patcher"

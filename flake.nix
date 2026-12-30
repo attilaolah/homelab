@@ -3,6 +3,10 @@
     nixpkgs.url = "nixpkgs/nixos-unstable";
     nixpkgs-patcher.url = "github:gepbird/nixpkgs-patcher";
 
+    acme-eab = {
+      url = "github:attilaolah/acme-eab/v0.3.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     clan-core = {
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -17,14 +21,18 @@
     ...
   } @ inputs: let
     # Usage see: https://docs.clan.lol
+    domain = (import ./clan.nix).meta.domain;
+    intermediateCaExt = "${./modules/tags/acme/templates/intermediate_ca.ext}";
     machineData = import ./inventory/data.nix;
     authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
     ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys inputs nixpkgs-patcher;};
 
     overlays = [
+      (import ./overlays/acme_provision {inherit clan-core domain machineData;})
       (import ./overlays/boot_ram_installer {inherit machineData ramInstaller;})
       (import ./overlays/clevis_bind {inherit clan-core machineData;})
       (import ./overlays/tang_seal {inherit clan-core machineData;})
+      (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
     ];
 
@@ -68,10 +76,12 @@
         // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit
             (pkgs)
+            acme-provision
             boot-ram-installer
             clevis-bind
             ram-installer
             tang-seal
+            tpm-tls-sign
             ;
         });
 
@@ -106,9 +116,11 @@
               unlock-host
             ])
             ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
+              acme-provision
               boot-ram-installer
               clevis-bind
               tang-seal
+              tpm-tls-sign
             ]);
         };
       });

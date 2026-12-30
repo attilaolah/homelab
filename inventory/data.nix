@@ -16,6 +16,32 @@ let
 
   # Additional tags per machine.
   tags = {
+    # Machines running the Smallstep ACME server (TPM 1.2-backed RSA-2048 intermediate CA).
+    # Deploy via acme_bootstrap first, move here locally before running `tpm-tls-sign`, then deploy.
+    acme = [
+      "acer"
+      "inga"
+    ];
+    # Machines currently being bootstrapped into the "acme" tag.
+    acme_bootstrap = [
+    ];
+    # Machines running the Lego ACME client with Clan-managed SOPS account secrets.
+    # Deploy via acme_client_bootstrap first, move here locally before running `acme-provision`, then deploy.
+    acme_client = [
+      "acer"
+      "aloe"
+      "aria"
+      "hoya"
+      "ilex"
+      "inga"
+      "iris"
+      "rosa"
+      "sida"
+      "unio"
+    ];
+    # Machines currently being bootstrapped into the "acme_client" tag.
+    acme_client_bootstrap = [
+    ];
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [

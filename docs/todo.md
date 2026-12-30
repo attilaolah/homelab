@@ -102,6 +102,7 @@ need rotation):
   - Onboard the remaining 10–12 hosts directly onto LUKS.
   - Optionally migrate from the shared HA Tang VIP to a Clevis SSS threshold pin
     across independent Tang servers (see [LUKS full-disk encryption](luks.md)).
-  - Legacy TPM PKI, OpenBao, and ACME/Lego (and `gocryptfs`) components were
-    removed in PR #716; anything still needed later can be restored from that
-    PR's git history. Adopt Clan's built-in PKI support once needed.
+  - Legacy OpenBao and `gocryptfs` components were removed in PR #716; anything
+    still needed later can be restored from that PR's git history. The TPM 1.2
+    intermediate CA + Step CA ACME + Lego PKI stack was revived without
+    `gocryptfs` (see [PKI and internal ACME](pki.md)).
