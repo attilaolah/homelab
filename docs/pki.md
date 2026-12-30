@@ -76,6 +76,9 @@ Both `acer` and `inga` already have `machine.tpm = "1.2"` (`tcsd`, `tpm-tools`, 
    done
    ```
 
+   Run `tpm-tls-sign` sequentially (never in parallel), as each invocation updates two Clan vars (`tpm/ca.key` and
+   `tpm/ca.crt`) in the local repository; if interrupted mid-run, simply rerun it before deploying.
+
    Commit the generated `vars/per-machine/{acer,inga}/tpm/` files, reload the dev shell so `acme-provision` picks up the
    updated `acme` host list (`.envrc` watches `inventory/data.nix`), and deploy:
 
@@ -84,11 +87,12 @@ Both `acer` and `inga` already have `machine.tpm = "1.2"` (`tcsd`, `tpm-tools`, 
    clan machines update acer inga --build-host localhost
    ```
 
-4. Verify socket activation on both ACME servers:
+4. Verify socket activation on both ACME servers from an authorized cluster host (port `9000` is firewalled to cluster
+   ACME nodes and clients):
 
    ```sh
-   curl -fsS https://acer.node.dorn.haus:9000/acme/internal/directory | jq .
-   curl -fsS https://inga.node.dorn.haus:9000/acme/internal/directory | jq .
+   clan ssh acer -c curl -fsS https://acer.node.dorn.haus:9000/acme/internal/directory
+   clan ssh acer -c curl -fsS https://inga.node.dorn.haus:9000/acme/internal/directory
    ```
 
 ## 3. Provision ACME Clients (All Nodes, Including `acer` and `inga`)
@@ -118,6 +122,10 @@ placeholder account files.
      acme-provision "$acme_host" <machine>
    done
    ```
+
+   Run `acme-provision` sequentially (never in parallel), as it stops `step-ca-proxy.socket` briefly while updating
+   BadgerDB and writes two Clan vars (`account.json` and `account.key`) to the local repository; if interrupted mid-run,
+   simply rerun it before deploying.
 
 3. Commit the generated `vars/per-machine/<machine>/acme-accounts/` files and deploy:
 

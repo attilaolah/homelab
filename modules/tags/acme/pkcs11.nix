@@ -26,6 +26,7 @@ in {
   };
   kms = uri {
     inherit token;
+    max-sessions = "1";
     module-path = modulePath;
   };
   key = uri {

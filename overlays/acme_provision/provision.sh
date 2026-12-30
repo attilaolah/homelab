@@ -52,6 +52,7 @@ bootstrap_eab="@acmeDirectory@/bootstrap-eab/$acme_host"
 provisioned=0
 
 cleanup_bootstrap_eab() {
+  ssh -T "root@$acme_ip" systemctl start step-ca-proxy.socket || true
   ssh -T "root@$machine_ip" "rm -f '$bootstrap_eab/kid' '$bootstrap_eab/hmac-key'; rmdir '$bootstrap_eab' 2>/dev/null || true" || true
   if [[ "$provisioned" -eq 0 ]]; then
     ssh -T "root@$machine_ip" bash -s -- \
@@ -83,15 +84,16 @@ hmac_key=$(
 
 ssh -T "root@$machine_ip" true
 
-# Stop the socket proxy and Step CA backend so BadgerDB is unlocked for acme-eab;
-# step-ca-proxy.socket stays active and restarts Step CA on demand when Lego connects.
-ssh -T "root@$acme_ip" systemctl stop step-ca-proxy.service step-ca-acme.service
+# Stop socket activation and Step CA so BadgerDB stays unlocked while acme-eab writes;
+# restart step-ca-proxy.socket immediately afterward so Step CA wakes on demand for Lego.
+ssh -T "root@$acme_ip" systemctl stop step-ca-proxy.socket step-ca-proxy.service step-ca-acme.service
 ssh -T "root@$acme_ip" acme-eab add \
   --db "@stepPath@/db" \
   --kid "$kid" \
   --key "$hmac_key" \
   --reference "$machine/$acme_host" \
   --replace
+ssh -T "root@$acme_ip" systemctl start step-ca-proxy.socket
 ssh -T "root@$acme_ip" systemctl is-active --quiet step-ca-proxy.socket
 
 ssh -T "root@$machine_ip" systemctl stop issue-tls-certificate.service

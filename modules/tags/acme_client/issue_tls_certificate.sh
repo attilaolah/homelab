@@ -93,6 +93,7 @@ for acme_host in "${acme_hosts[@]}"; do
 
   if [[ -e "${cert}" && -e "${key}" ]]; then
     if lego run "${lego_common[@]}" \
+      --force-cert-domains \
       --no-random-sleep \
       --renew-days 7 \
       --reuse-key; then
