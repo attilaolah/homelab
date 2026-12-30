@@ -7,12 +7,6 @@
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # nixos/netboot: fix build
-    nixpkgs-patch-pr-603137-1 = {
-      url = "https://github.com/NixOS/nixpkgs/commit/e47e30230afb579dc041d4a852c97ce295f8fdcd.patch?full_index=1";
-      flake = false;
-    };
   };
 
   outputs = {
