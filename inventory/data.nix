@@ -19,11 +19,11 @@ let
     # Machines running the Smallstep ACME server (TPM 1.2-backed RSA-2048 intermediate CA).
     # Onboard via acme_bootstrap first, then move here after running `tpm-tls-sign`.
     acme = [
+      "acer"
+      "inga"
     ];
     # Machines currently being bootstrapped into the "acme" tag.
     acme_bootstrap = [
-      "acer"
-      "inga"
     ];
     # Machines running the Lego ACME client with Clan-managed SOPS account secrets.
     # Provision via acme_client_bootstrap first, then move here after running `acme-provision`.
