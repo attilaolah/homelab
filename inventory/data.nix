@@ -29,6 +29,15 @@ let
     # Deploy via acme_client_bootstrap first, move here locally before running `acme-provision`, then deploy.
     acme_client = [
       "acer"
+      "aloe"
+      "aria"
+      "hoya"
+      "ilex"
+      "inga"
+      "iris"
+      "rosa"
+      "sida"
+      "unio"
     ];
     # Machines currently being bootstrapped into the "acme_client" tag.
     acme_client_bootstrap = [
