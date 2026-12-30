@@ -76,9 +76,11 @@ Both `acer` and `inga` already have `machine.tpm = "1.2"` (`tcsd`, `tpm-tools`, 
    done
    ```
 
-   Commit the generated `vars/per-machine/{acer,inga}/tpm/` files, then deploy:
+   Commit the generated `vars/per-machine/{acer,inga}/tpm/` files, reload the dev shell so `acme-provision` picks up the
+   updated `acme` host list (`.envrc` watches `inventory/data.nix`), and deploy:
 
    ```sh
+   direnv reload
    clan machines update acer inga --build-host localhost
    ```
 
@@ -101,10 +103,11 @@ acme-accounts/inga-account.{json,key}
 Do not add a machine directly to `acme_client` before provisioning both accounts, or Clan will populate empty
 placeholder account files.
 
-1. Add the target machine(s) to `acme_client_bootstrap` in `inventory/data.nix` and deploy:
+1. Add the target machine(s) to `acme_client_bootstrap` in `inventory/data.nix` and deploy both ACME servers alongside
+   the target machine(s) so the ACME server firewall opens port `9000` for the new client IPs:
 
    ```sh
-   clan machines update <machine> --build-host localhost
+   clan machines update acer inga <machine> --build-host localhost
    ```
 
 2. Move the machine(s) from `acme_client_bootstrap` to `acme_client` in `inventory/data.nix` locally (do **not** deploy
@@ -132,7 +135,31 @@ placeholder account files.
 
 Intermediate CAs live for 1 year (`365d`). Rotate one ACME server at a time while the other continues serving renewals:
 
-1. Temporarily move the target ACME host back to `acme_bootstrap` (or generate a fresh CSR with its existing or new TPM
-   key), run `tpm-tls-bootstrap` if re-keying, and re-sign with `tpm-tls-sign <host>`.
-2. Commit the updated `vars/per-machine/<host>/tpm/` files and deploy `clan machines update <host> --build-host localhost`.
-3. Verify renewals succeed against `<host>.node.dorn.haus:9000`, then repeat for the second ACME host.
+1. Move the target ACME host from `acme` to `acme_bootstrap` in `inventory/data.nix` and deploy it so `tpm-tls-bootstrap`
+   is installed and Step CA is stopped:
+
+   ```sh
+   clan machines update <host> --build-host localhost
+   ```
+
+2. Remove the old `/run/pki/tpm/ca.key` symlink (otherwise `tpm-tls-bootstrap` refuses to overwrite it) and generate a
+   fresh TPM-bound RSA-2048 key and CSR:
+
+   ```sh
+   clan ssh <host> -c bash -c 'rm -f /run/pki/tpm/ca.key /run/pki/tpm/ca.csr && tpm-tls-bootstrap'
+   ```
+
+3. Move `<host>` back from `acme_bootstrap` to `acme` in `inventory/data.nix` locally (do **not** deploy yet), then sign
+   and store the new 1-year intermediate:
+
+   ```sh
+   tpm-tls-sign <host>
+   ```
+
+4. Commit the updated `vars/per-machine/<host>/tpm/` files and deploy `<host>` to restore Step CA:
+
+   ```sh
+   clan machines update <host> --build-host localhost
+   ```
+
+5. Verify the endpoint responds on `<host>.node.dorn.haus:9000`, then repeat steps 1–4 for the second ACME host.

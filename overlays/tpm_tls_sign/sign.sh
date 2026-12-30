@@ -15,7 +15,6 @@ ip="$(jq -er --arg m "$machine" '.[$m]' "@machinesJson@" 2>/dev/null)" || {
 
 umask 077
 work="$(mktemp -d "/tmp/tpm-tls-sign-$machine.XXXXXX")"
-root_key="$work/root-ca.key"
 csr="$work/@tpmCaCsrFile@"
 crt="$work/@tpmCaCertificateFile@"
 key="$work/@tpmCaKeyFile@"
@@ -41,23 +40,26 @@ if [[ ! -s "$csr" || ! -s "$key" ]]; then
   exit 1
 fi
 
-clan vars get "$machine" "@clusterCaGenerator@/@clusterCaKeyFile@" > "$root_key"
-if [[ ! -s "$root_key" ]]; then
+root_key_pem="$(clan vars get "$machine" "@clusterCaGenerator@/@clusterCaKeyFile@")"
+if [[ -z "$root_key_pem" ]]; then
   echo "Failed to read cold root CA private key" >&2
   exit 1
 fi
 
 # Omit -sha256: ML-DSA-65 uses its own internal digest in OpenSSL 3.5+.
+# Pass the cold root key via process substitution so it never touches disk.
 openssl x509 \
   -req \
   -in "$csr" \
   -CA "$root_crt" \
-  -CAkey "$root_key" \
+  -CAkey <(printf '%s\n' "$root_key_pem") \
   -CAserial "$serial" \
   -CAcreateserial \
   -out "$crt" \
   -days 365 \
   -extfile "@intermediateCaExt@"
+
+unset root_key_pem
 
 openssl verify -CAfile "$root_crt" "$crt"
 

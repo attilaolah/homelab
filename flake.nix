@@ -22,7 +22,7 @@
   } @ inputs: let
     # Usage see: https://docs.clan.lol
     domain = (import ./clan.nix).meta.domain;
-    intermediateCaExt = builtins.toString ./modules/tags/acme/templates/intermediate_ca.ext;
+    intermediateCaExt = "${./modules/tags/acme/templates/intermediate_ca.ext}";
     machineData = import ./inventory/data.nix;
     authorizedKeys = builtins.attrValues (import ./inventory/instances/sshd.nix).inventory.instances.sshd.roles.server.settings.authorizedKeys;
     ramInstaller = import ./modules/ram_installer.nix {inherit authorizedKeys inputs nixpkgs-patcher;};

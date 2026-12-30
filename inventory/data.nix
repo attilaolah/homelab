@@ -17,7 +17,7 @@ let
   # Additional tags per machine.
   tags = {
     # Machines running the Smallstep ACME server (TPM 1.2-backed RSA-2048 intermediate CA).
-    # Onboard via acme_bootstrap first, then move here after running `tpm-tls-sign`.
+    # Deploy via acme_bootstrap first, move here locally before running `tpm-tls-sign`, then deploy.
     acme = [
       "acer"
       "inga"
