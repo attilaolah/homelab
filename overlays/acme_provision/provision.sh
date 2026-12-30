@@ -52,7 +52,7 @@ bootstrap_eab="@acmeDirectory@/bootstrap-eab/$acme_host"
 provisioned=0
 
 cleanup_bootstrap_eab() {
-  ssh -T "root@$machine_ip" sh -c "rm -f '$bootstrap_eab/kid' '$bootstrap_eab/hmac-key'; rmdir '$bootstrap_eab' 2>/dev/null || true" || true
+  ssh -T "root@$machine_ip" "rm -f '$bootstrap_eab/kid' '$bootstrap_eab/hmac-key'; rmdir '$bootstrap_eab' 2>/dev/null || true" || true
   if [[ "$provisioned" -eq 0 ]]; then
     ssh -T "root@$machine_ip" bash -s -- \
       "$account_secret_parent" "$account_secret_json" "$account_secret_json_backup" <<'EOF' || true
@@ -107,13 +107,13 @@ ssh -T "root@$machine_ip" rm -rf "$account_dir" \
   "$cert_dir/$common_name.key"
 ssh -T "root@$machine_ip" install -d -m 0700 "$bootstrap_eab"
 printf '%s' "$kid" |
-  ssh -T "root@$machine_ip" sh -c "umask 077; cat > '$bootstrap_eab/kid'"
+  ssh -T "root@$machine_ip" "umask 077; cat > '$bootstrap_eab/kid'"
 printf '%s' "$hmac_key" |
-  ssh -T "root@$machine_ip" sh -c "umask 077; cat > '$bootstrap_eab/hmac-key'"
+  ssh -T "root@$machine_ip" "umask 077; cat > '$bootstrap_eab/hmac-key'"
 ssh -T "root@$machine_ip" bash -s -- "$acme_host" <<'EOF'
 @issueCertificate@
 EOF
-ssh -T "root@$machine_ip" bash -c "[[ -s '$account_dir/account.json' && -s '$account_dir/$account.key' ]]"
+ssh -T "root@$machine_ip" "test -s '$account_dir/account.json' && test -s '$account_dir/$account.key'"
 
 ssh -T "root@$machine_ip" cat "$account_dir/account.json" |
   jq -c . |
