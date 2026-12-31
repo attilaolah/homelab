@@ -55,9 +55,10 @@ for 8-day certificates):
    `MAXMIND_LICENSE_KEY` is loaded into `services.pocket-id.credentials` via
    systemd `LoadCredential` (Pocket ID will not start until this credential is
    generated and deployed). To rotate the key later, rerun the same command,
-   commit, and redeploy `aloe`. Pocket ID downloads `GeoLite2-City.mmdb`
-   asynchronously into `/var/lib/pocket-id/cache` on startup and refreshes it
-   every 14 days.
+   commit, redeploy `aloe`, and restart `pocket-id.service` so systemd reloads
+   the updated credential (`clan ssh aloe -c systemctl restart pocket-id.service`).
+   Pocket ID downloads `GeoLite2-City.mmdb` asynchronously into
+   `/var/lib/pocket-id/cache` on startup and refreshes it every 14 days.
 
 3. Commit the generated encrypted variables under
    `vars/per-machine/aloe/pocket-id/` and `vars/shared/maxmind/`.
