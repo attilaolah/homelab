@@ -10,15 +10,14 @@
   common = import ./common.nix;
   machineData = import (inputs.self + /inventory/data.nix);
   pki = import (inputs.self + /modules/lib/pki.nix);
-  template = import (inputs.self + /modules/lib/template.nix);
 
   port = common.port;
-  tlsPort = port + 1;
-  tlsAddress = "127.0.0.1:${toString tlsPort}";
+  listenAddress = "${config.homelab.lan.ip4}:${toString port}";
   socketDir = "/run/pocket-id";
   socketPath = "${socketDir}/pocket-id.sock";
 
   caddyHosts = machineData.tags.caddy or [];
+  caddyIps = map (machine: machineData.machines.${machine}.ip) caddyHosts;
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   maxmindFile = config.clan.core.vars.generators.maxmind.files."license-key";
 
@@ -29,7 +28,7 @@
       debug = notice
 
       [pocket-id]
-      accept = ${tlsAddress}
+      accept = ${listenAddress}
       connect = ${socketPath}
       cert = ${pki.tls.crt}
       key = ${pki.tls.key}
@@ -87,10 +86,10 @@ in {
   };
 
   networking.firewall.extraInputRules =
-    lib.concatMapStrings (machine: ''
-      ip saddr ${machineData.machines.${machine}.ip} tcp dport ${toString port} accept
+    lib.concatMapStrings (ip: ''
+      ip saddr ${ip} tcp dport ${toString port} accept
     '')
-    caddyHosts
+    caddyIps
     + ''
       tcp dport ${toString port} drop
     '';
@@ -106,79 +105,42 @@ in {
     settings = {
       APP_URL = "https://${common.subdomain}.${domain}";
       TRUST_PROXY = true;
-      SYSTEMD_SOCKET = true;
+      UNIX_SOCKET = socketPath;
+      UNIX_SOCKET_MODE = "0660";
       ANALYTICS_DISABLED = true;
       VERSION_CHECK_DISABLED = true;
     };
   };
 
   systemd = {
-    sockets = {
-      pocket-id = {
-        description = "Private Unix socket for Pocket ID";
-        wantedBy = ["sockets.target"];
-        socketConfig = {
-          ListenStream = [socketPath];
-          DirectoryMode = "0755";
-          SocketUser = config.services.pocket-id.user;
-          SocketGroup = config.services.pocket-id.group;
-          SocketMode = "0660";
-          Accept = false;
-        };
-      };
-
-      pocket-id-proxy = {
-        description = "Socket activation for Pocket ID mTLS endpoint";
-        wantedBy = ["sockets.target"];
-        socketConfig = {
-          ListenStream = ["${config.homelab.lan.ip4}:${toString port}"];
-          FreeBind = true;
-          Accept = false;
-        };
-      };
-    };
+    tmpfiles.rules = [
+      "d ${socketDir} 0755 ${config.services.pocket-id.user} ${config.services.pocket-id.group} - -"
+    ];
 
     services = {
       pocket-id = {
-        wantedBy = lib.mkForce [];
-        requires = ["pocket-id.socket"];
-        after = ["pocket-id.socket"];
-        unitConfig.StopWhenUnneeded = true;
+        after = ["systemd-tmpfiles-setup.service"];
+        requires = ["systemd-tmpfiles-setup.service"];
         serviceConfig = {
           Type = lib.mkForce "notify";
-          Restart = lib.mkForce "on-failure";
-        };
-      };
-
-      pocket-id-ensure-tls-cert = {
-        description = "Ensure a usable internal TLS certificate exists for Pocket ID";
-        after = ["issue-tls-certificate.service"];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = lib.getExe (pkgs.writeShellApplication {
-            name = "ensure-pocket-id-tls-cert";
-            runtimeInputs = with pkgs; [openssl systemd];
-            text = template ./ensure_tls_cert.sh {
-              tlsCert = pki.tls.crt;
-              tlsKey = pki.tls.key;
-            };
-          });
+          ReadWritePaths = [socketDir];
         };
       };
 
       pocket-id-tls = {
         description = "mTLS terminator for Pocket ID";
+        wantedBy = ["multi-user.target"];
         after = [
+          "network-online.target"
           "issue-tls-certificate.service"
-          "pocket-id-ensure-tls-cert.service"
-          "pocket-id.socket"
-        ];
-        requires = [
-          "pocket-id-ensure-tls-cert.service"
-          "pocket-id.socket"
           "pocket-id.service"
         ];
-        unitConfig.StopWhenUnneeded = true;
+        wants = [
+          "network-online.target"
+          "pocket-id.service"
+        ];
+        # Keep retrying if the internal TLS certificate is not yet on disk at boot.
+        unitConfig.StartLimitIntervalSec = 0;
 
         serviceConfig = {
           Type = "simple";
@@ -190,13 +152,13 @@ in {
           ExecStart = "${lib.getExe pkgs.stunnel} ${stunnelConf}";
           ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
           Restart = "on-failure";
-          RestartSec = "5s";
+          RestartSec = "10s";
 
           # Hardening
           AmbientCapabilities = "";
           CapabilityBoundingSet = "";
           IPAddressDeny = "any";
-          IPAddressAllow = ["127.0.0.1"];
+          IPAddressAllow = caddyIps;
           LockPersonality = true;
           MemoryDenyWriteExecute = true;
           NoNewPrivileges = true;
@@ -223,44 +185,8 @@ in {
         };
       };
 
-      pocket-id-proxy = let
-        after = [
-          "pocket-id-tls.service"
-          "pocket-id-proxy.socket"
-        ];
-      in {
-        inherit after;
-        description = "Socket-activated proxy to Pocket ID mTLS endpoint";
-        wants = after;
-        requires = after;
-
-        serviceConfig = {
-          Type = "notify";
-          DynamicUser = true;
-          NoNewPrivileges = true;
-          PrivateTmp = true;
-          ExecStartPre = lib.getExe (pkgs.writeShellApplication {
-            name = "wait-pocket-id-tls";
-            runtimeInputs = with pkgs; [coreutils netcat-openbsd];
-            text = template ./wait_backend.sh {
-              inherit tlsAddress;
-              tlsPort = toString tlsPort;
-            };
-          });
-          ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min ${tlsAddress}";
-        };
-      };
-
       issue-tls-certificate.serviceConfig.ExecStartPost = [
-        (lib.getExe (pkgs.writeShellApplication {
-          name = "reload-pocket-id-tls";
-          runtimeInputs = [pkgs.systemd];
-          text = ''
-            if systemctl is-active --quiet pocket-id-tls.service; then
-              exec systemctl --no-block reload pocket-id-tls.service
-            fi
-          '';
-        }))
+        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart pocket-id-tls.service"
       ];
     };
   };

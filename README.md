@@ -65,7 +65,7 @@ Operational docs:
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)
 - [LUKS full-disk encryption](docs/luks.md)
 - [PKI and internal ACME](docs/pki.md)
-- [Pocket ID (mTLS & socket activation)](docs/pocket-id.md)
+- [Pocket ID (mTLS)](docs/pocket-id.md)
 - [Security and SOPS key management](docs/security.md)
 - [Tailscale onboarding](docs/tailscale.md)
 - [Tang HA (TPM-sealed VIP)](docs/tang.md)
