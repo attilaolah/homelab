@@ -68,7 +68,6 @@ in {
       hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
     };
     enableReload = false; # Reload requires the disabled admin endpoint.
-    acmeCA = "https://acme-staging-v02.api.letsencrypt.org/directory";
 
     # Do not leave Caddy's local admin endpoint listening alongside the VIP.
     globalConfig = "admin off";
@@ -87,7 +86,7 @@ in {
         bind ${vip}
         tls {
           issuer acme {
-            dir https://acme-staging-v02.api.letsencrypt.org/directory
+            dir https://acme-v02.api.letsencrypt.org/directory
             disable_http_challenge
             disable_tlsalpn_challenge
             dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
