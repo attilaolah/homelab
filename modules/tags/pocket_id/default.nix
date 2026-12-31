@@ -173,8 +173,8 @@ in {
           "pocket-id-ensure-tls-cert.service"
           "pocket-id.socket"
         ];
-        wants = ["pocket-id-ensure-tls-cert.service"];
         requires = [
+          "pocket-id-ensure-tls-cert.service"
           "pocket-id.socket"
           "pocket-id.service"
         ];

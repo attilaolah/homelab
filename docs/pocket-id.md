@@ -89,12 +89,13 @@ When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
 
    ```sh
    clan ssh aloe -c bash -c '
+     set -euo pipefail
+     trap "systemctl stop pocket-id-proxy.service" EXIT
      systemctl start pocket-id-proxy.service
      curl -fsS --unix-socket /run/pocket-id/pocket-id.sock \
        -H "Content-Type: application/json" \
        -d "{\"username\":\"<user>\",\"email\":\"<email>\",\"firstName\":\"<first>\",\"lastName\":\"<last>\"}" \
        http://localhost/api/signup/setup
-     systemctl stop pocket-id-proxy.service
    '
    ```
 
