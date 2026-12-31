@@ -13,8 +13,8 @@ PKI certificate (`/run/pki/tls/tls.{crt,key}`) and pinning the cluster root CA
 trigger a zero-downtime `caddy reload --force` without flapping keepalived.
 
 Issuance needs outbound access to Cloudflare, Let's Encrypt and the configured
-DNS resolvers, and requires the `_acme-challenge.dorn.haus` TXT records to
-propagate publicly. Public port forwarding is not needed for DNS-01, although
+DNS resolvers, and requires the `_acme-challenge.dorn.haus` and
+`_acme-challenge.auth.dorn.haus` TXT records to propagate publicly. Public port forwarding is not needed for DNS-01, although
 clients still need appropriate DNS and routing to reach the private VIP; TCP 80
 and 443 are needed for HTTP and HTTPS access, and UDP 443 is for HTTP/3.
 

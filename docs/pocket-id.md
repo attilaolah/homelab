@@ -146,3 +146,16 @@ clan ssh aria -c curl -fsS --tlsv1.3 \
   --key /run/pki/tls/tls.key \
   https://aloe.node.dorn.haus:1411/healthz -w '%{http_code}\n'
 ```
+
+## Recovery and reset
+
+- **Lost passkeys:** reuse the `pocket-id one-time-access-token <user>` command
+  from step 8 above to mint a 1-hour login link (`https://auth.dorn.haus/lc/<token>`)
+  with passkey enrollment enabled.
+- **Reset to a blank database:** block external traffic first, then stop the
+  active units on `aloe` and remove `/var/lib/pocket-id/data` (keeping
+  `/var/lib/pocket-id/cache` avoids re-downloading `GeoLite2-City.mmdb`):
+
+  ```sh
+  clan ssh aloe -c bash -c 'systemctl stop pocket-id-proxy.service pocket-id-tls.service pocket-id.service && rm -rf /var/lib/pocket-id/data'
+  ```
