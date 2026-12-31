@@ -6,13 +6,11 @@
   utils,
   ...
 }: let
-  inherit (config.networking) domain;
-
   pki = import (inputs.self + /modules/lib/pki.nix);
   machineData = import (inputs.self + /inventory/data.nix);
 
   acmeHosts = builtins.sort builtins.lessThan (builtins.attrNames config.homelab.acme.hosts);
-  commonName = "${config.networking.hostName}.node.${domain}";
+  commonName = config.homelab.node.fqdn;
   state = pki.acme.dir;
   isAcmeServer = builtins.elem config.networking.hostName (machineData.tags.acme or []);
 in {
@@ -78,7 +76,7 @@ in {
             Environment =
               (import (inputs.self + /modules/lib/systemd.nix) {inherit lib utils;} {
                 ACME_HOSTS = lib.concatStringsSep " " acmeHosts;
-                ACME_DOMAIN = "node.${domain}";
+                ACME_DOMAIN = config.homelab.node.domain;
                 ACME_PORT = pki.acme.port;
                 ACME_ACCOUNT = "root@${commonName}";
                 ACME_COMMON_NAME = commonName;

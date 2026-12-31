@@ -37,7 +37,7 @@
       sslVersionMin = TLSv1.3
     ''
     + lib.concatMapStrings (machine: ''
-      checkHost = ${machine}.node.${domain}
+      checkHost = ${machine}.${config.homelab.node.domain}
     '')
     caddyHosts
   );

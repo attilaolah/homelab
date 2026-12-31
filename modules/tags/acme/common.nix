@@ -9,7 +9,7 @@
   tpm = pki.tpm.dir;
   crt = builtins.baseNameOf pki.tpm.ca.crt;
   key = builtins.baseNameOf pki.tpm.ca.key;
-  commonName = "${config.networking.hostName}.node.${config.networking.domain}";
+  commonName = config.homelab.node.fqdn;
 in {
   inherit commonName crt key pkcs11 pki tpm;
 

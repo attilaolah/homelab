@@ -17,7 +17,7 @@
   pocketIdHosts = inventory.tags.pocket_id or [];
   hasPocketId = pocketIdHosts != [];
   pocketIdHost = builtins.head pocketIdHosts;
-  pocketIdFqdn = "${pocketIdHost}.node.${domain}";
+  pocketIdFqdn = "${pocketIdHost}.${config.homelab.node.domain}";
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   caddyPeers = {
     aria = {
