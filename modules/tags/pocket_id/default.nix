@@ -95,6 +95,8 @@ in {
       tcp dport ${toString port} drop
     '';
 
+  environment.systemPackages = [config.services.pocket-id.package];
+
   services.pocket-id = {
     enable = true;
     credentials = {

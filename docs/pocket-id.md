@@ -67,15 +67,53 @@ When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
 
 3. Commit the generated encrypted variables under
    `vars/per-machine/aloe/pocket-id/` and `vars/shared/maxmind/`.
-4. Deploy `aloe`, `aria`, and `ilex` (deploy `aloe` first, or deploy all three):
+4. Deploy **only** `aloe` first, before updating the Caddy peers, so `auth.dorn.haus`
+   is not yet exposed externally while the database has no users:
 
    ```sh
-   clan machines update aloe aria ilex --build-host localhost
+   clan machines update aloe --build-host localhost
    ```
 
-5. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or
+5. Create the initial admin account directly on `aloe` while Caddy does not yet
+   expose Pocket ID (as soon as any user exists in the `users` table,
+   `/setup` and `/api/signup/setup` are permanently closed):
+
+   ```sh
+   clan ssh aloe -c bash -c '
+     systemctl start pocket-id.service
+     curl -fsS --unix-socket /run/pocket-id/pocket-id.sock \
+       -H "Content-Type: application/json" \
+       -d "{\"username\":\"<user>\",\"email\":\"<email>\",\"firstName\":\"<first>\",\"lastName\":\"<last>\"}" \
+       http://localhost/api/signup/setup
+     systemctl stop pocket-id.service
+   '
+   ```
+
+6. Once the initial admin user exists, deploy the Caddy peers to expose
+   `https://auth.dorn.haus` over mTLS:
+
+   ```sh
+   clan machines update aria ilex --build-host localhost
+   ```
+
+7. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or
    the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue
-   the staging Let's Encrypt certificate via Cloudflare DNS-01.
+   the Let's Encrypt certificate via Cloudflare DNS-01.
+
+8. Generate a 1-hour one-time login link on `aloe` and open the printed
+   `https://auth.dorn.haus/lc/<token>` URL in your browser to enroll your admin
+   passkey(s):
+
+   ```sh
+   clan ssh aloe -c bash -c '
+     systemd-run --pipe --wait --quiet \
+       -p User=pocket-id -p Group=pocket-id \
+       -p WorkingDirectory=/var/lib/pocket-id \
+       -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/vars/per-machine/aloe/pocket-id/encryption-key \
+       -E APP_URL=https://auth.dorn.haus \
+       bash -c "export ENCRYPTION_KEY=\"\$(systemd-creds cat ENCRYPTION_KEY_FILE)\"; exec pocket-id one-time-access-token <user>"
+   '
+   ```
 
 ## Verification
 
@@ -88,11 +126,10 @@ clan ssh aloe -c systemctl is-active pocket-id-proxy.socket pocket-id.socket poc
 Expected: both `.socket` units are `active`, and both `.service` units are
 `inactive` until a request arrives.
 
-Verify end-to-end through Caddy (staging certificate, so `-k` is needed until
-Caddy switches to production Let's Encrypt):
+Verify end-to-end through Caddy:
 
 ```sh
-curl -kI --resolve auth.dorn.haus:443:192.168.1.43 https://auth.dorn.haus/healthz
+curl -fsSI --resolve auth.dorn.haus:443:192.168.1.43 https://auth.dorn.haus/healthz
 ```
 
 Expected: HTTP `204` after a brief cold-start pause, and `pocket-id.service` +
@@ -109,10 +146,3 @@ clan ssh aria -c curl -fsS --tlsv1.3 \
   --key /run/pki/tls/tls.key \
   https://aloe.node.dorn.haus:1411/healthz -w '%{http_code}\n'
 ```
-
-## First-time Pocket ID setup
-
-Once `https://auth.dorn.haus` is reachable with a trusted certificate (after
-switching Caddy from Let's Encrypt staging to production, since WebAuthn/passkeys
-require a browser-trusted HTTPS origin), open `https://auth.dorn.haus/setup` to
-register the initial admin passkey.
