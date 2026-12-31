@@ -1,11 +1,9 @@
 # Caddy HTTPS
 
 `aria` and `ilex` serve `dorn.haus` through a shared virtual IP. The HTTPS site
-uses Let's Encrypt **staging**: browsers do not trust its certificates. Caddy
-uses only Cloudflare DNS-01 for issuance and renewal; HTTP-01 and TLS-ALPN-01
-are disabled. HTTP requests redirect to HTTPS. Switching to a publicly trusted
-production issuer requires an explicit configuration change after staging
-validation.
+uses Let's Encrypt production certificates. Caddy uses only Cloudflare DNS-01
+for issuance and renewal; HTTP-01 and TLS-ALPN-01 are disabled. HTTP requests
+redirect to HTTPS.
 
 Issuance needs outbound access to Cloudflare, Let's Encrypt and the configured
 DNS resolvers, and requires the `_acme-challenge.dorn.haus` TXT records to
@@ -62,6 +60,6 @@ issuance and renewal have not been verified against Cloudflare and Let's Encrypt
 in this setup. VRRP checks whether Caddy's service is active, not HTTPS
 readiness: initial issuance or failover to a peer without a valid certificate
 can still cause HTTPS downtime. The higher-priority `ilex` can preempt the
-standby after recovery. Plan for these limitations and staging rate limits when
-testing failover. Nonlocal bind permits Caddy to start before keepalived assigns
-the VIP.
+standby after recovery. Plan for these limitations and Let's Encrypt rate limits
+when testing failover. Nonlocal bind permits Caddy to start before keepalived
+assigns the VIP.
