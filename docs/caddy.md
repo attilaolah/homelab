@@ -1,13 +1,20 @@
 # Caddy HTTPS
 
-`aria` and `ilex` serve `dorn.haus` through a shared virtual IP. The HTTPS site
-uses Let's Encrypt production certificates. Caddy uses only Cloudflare DNS-01
-for issuance and renewal; HTTP-01 and TLS-ALPN-01 are disabled. HTTP requests
-redirect to HTTPS.
+`aria` and `ilex` serve `dorn.haus` and `auth.dorn.haus` through a shared
+virtual IP (`192.168.1.43`). The HTTPS sites use Let's Encrypt production
+certificates. Caddy uses only Cloudflare DNS-01 for issuance and renewal;
+HTTP-01 and TLS-ALPN-01 are disabled. HTTP requests redirect to HTTPS.
+
+`auth.dorn.haus` reverse-proxies over TLS 1.3 mTLS to Pocket ID on `aloe` (see
+[Pocket ID](pocket-id.md)), authenticating with the host's short-lived internal
+PKI certificate (`/run/pki/tls/tls.{crt,key}`) and pinning the cluster root CA
+(`tls-ca`). Caddy binds its admin API to a local-only Unix socket
+(`/run/caddy/admin.sock`, no TCP listener) so 2-day internal certificate renewals
+trigger a zero-downtime `caddy reload --force` without flapping keepalived.
 
 Issuance needs outbound access to Cloudflare, Let's Encrypt and the configured
-DNS resolvers, and requires the `_acme-challenge.dorn.haus` TXT records to
-propagate publicly. Public port forwarding is not needed for DNS-01, although
+DNS resolvers, and requires the `_acme-challenge.dorn.haus` and
+`_acme-challenge.auth.dorn.haus` TXT records to propagate publicly. Public port forwarding is not needed for DNS-01, although
 clients still need appropriate DNS and routing to reach the private VIP; TCP 80
 and 443 are needed for HTTP and HTTPS access, and UDP 443 is for HTTP/3.
 

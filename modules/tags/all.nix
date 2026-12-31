@@ -13,10 +13,11 @@
   key = pki.cluster.ca.key;
   cagen = pki.cluster.ca.gen;
 
+  nodeDomain = "${machineData.nodeSubdomain}.${config.networking.domain}";
   acmeHosts = builtins.listToAttrs (map (machine: lib.nameValuePair machine machine) (machineData.tags.acme or []));
   lanHosts =
     lib.mapAttrs'
-    (name: machine: lib.nameValuePair machine.ip [name "${name}.node.${config.networking.domain}"])
+    (name: machine: lib.nameValuePair machine.ip [name "${name}.${nodeDomain}"])
     machineData.machines;
   disabled.enable = lib.mkForce false;
 in {
@@ -32,6 +33,16 @@ in {
       type = lib.types.str;
       description = "Primary LAN IPv4 address for this machine.";
     };
+    node = {
+      domain = lib.mkOption {
+        type = lib.types.str;
+        description = "DNS domain for cluster nodes (e.g. node.dorn.haus).";
+      };
+      fqdn = lib.mkOption {
+        type = lib.types.str;
+        description = "Fully qualified node hostname for this machine.";
+      };
+    };
     acme.hosts = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       description = "ACME endpoint hostnames mapped to machine names.";
@@ -42,6 +53,10 @@ in {
     homelab = {
       acme.hosts = acmeHosts;
       lan.ip4 = machineData.machines.${config.networking.hostName}.ip;
+      node = {
+        domain = nodeDomain;
+        fqdn = "${config.networking.hostName}.${nodeDomain}";
+      };
     };
 
     clan.core.vars.generators.${cagen} = {

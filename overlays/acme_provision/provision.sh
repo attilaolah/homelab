@@ -32,9 +32,9 @@ machine_ip="$(jq -er --arg m "$machine" '.[$m]' "@machinesJson@" 2>/dev/null)" |
   exit 2
 }
 
-acme_fqdn="$acme_host.node.@domain@"
+acme_fqdn="$acme_host.@nodeDomain@"
 acme_url="https://${acme_fqdn}:@acmePort@"
-common_name="$machine.node.@domain@"
+common_name="$machine.@nodeDomain@"
 if [[ -n ${CLAN_DIR:-} ]]; then
   clan_dir=$CLAN_DIR
 else

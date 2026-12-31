@@ -42,12 +42,19 @@ let
     # Machines currently being bootstrapped into the "acme_client" tag.
     acme_client_bootstrap = [
     ];
+
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
     caddy = [
       "aria"
       "ilex"
     ];
+
+    # Pocket ID OIDC provider served behind TLS 1.3 mTLS.
+    pocket_id = [
+      "aloe"
+    ];
+
     # Highly available Tang servers behind VIP 192.168.1.54:7654 (TPM 1.2-sealed keys).
     tang = [
       "acer"
@@ -57,12 +64,15 @@ let
     ];
   };
 
+  # Subdomain under the cluster domain for individual node hostnames (<host>.node.<domain>).
+  nodeSubdomain = "node";
+
   # Machines that are on the internal network.
   # These should eventually be moved to the external network after initial setup.
   internal = [
   ];
 in {
-  inherit ids internal tags;
+  inherit ids internal nodeSubdomain tags;
 
   machines =
     builtins.mapAttrs (name: id: let

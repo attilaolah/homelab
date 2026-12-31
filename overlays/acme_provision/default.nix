@@ -26,9 +26,9 @@ in
         acmeHostsEscaped = final.lib.escapeShellArgs (builtins.sort builtins.lessThan (machineData.tags.acme or []));
         acmePort = toString pki.acme.port;
         backupAccount = builtins.readFile ./backup_account.sh;
-        inherit domain;
         issueCertificate = builtins.readFile ./issue_certificate.sh;
         machinesJson = "${machinesJson}";
+        nodeDomain = "${machineData.nodeSubdomain}.${domain}";
         restoreAccount = builtins.readFile ./restore_account.sh;
         stepPath = pki.step.dir;
       };
