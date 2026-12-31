@@ -6,11 +6,19 @@
   utils,
   ...
 }: let
+  inherit (config.networking) domain hostName;
+
   # Reserved service address, outside the addresses assigned to individual hosts.
   vip = "192.168.1.43";
 
-  hostName = config.networking.hostName;
   inventory = import (inputs.self + /inventory/data.nix);
+  pki = import (inputs.self + /modules/lib/pki.nix);
+  pocketId = import (inputs.self + /modules/tags/pocket_id/common.nix);
+  pocketIdHosts = inventory.tags.pocket_id or [];
+  hasPocketId = pocketIdHosts != [];
+  pocketIdHost = builtins.head pocketIdHosts;
+  pocketIdFqdn = "${pocketIdHost}.node.${domain}";
+  caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   caddyPeers = {
     aria = {
       interface = "enp4s0";
@@ -25,7 +33,33 @@
   peerIp = inventory.machines.${peer.peer}.ip;
   isPrimary = hostName == "ilex";
   cloudflareToken = config.clan.core.vars.generators.caddy-cloudflare.files.cloudflare.path;
+  acmeTls = ''
+    tls {
+      issuer acme {
+        dir https://acme-v02.api.letsencrypt.org/directory
+        disable_http_challenge
+        disable_tlsalpn_challenge
+        dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
+        resolvers 1.1.1.1 1.0.0.1
+      }
+    }
+  '';
 in {
+  assertions = [
+    {
+      assertion = builtins.length pocketIdHosts <= 1;
+      message = "The pocket_id tag supports at most one host when using SQLite.";
+    }
+    {
+      assertion = (!hasPocketId) || builtins.elem hostName (inventory.tags.acme_client or []);
+      message = "Proxying Pocket ID over mTLS requires caddy hosts to also be tagged with acme_client.";
+    }
+    {
+      assertion = (!hasPocketId) || caFile.exists;
+      message = "Proxying Pocket ID over mTLS requires the shared ${pki.cluster.ca.gen} root CA certificate to exist.";
+    }
+  ];
+
   # Shared only by the Caddy-tagged hosts; Clan encrypts and deploys it with SOPS.
   clan.core.vars.generators.caddy-cloudflare = {
     share = true;
@@ -67,46 +101,76 @@ in {
       plugins = ["github.com/caddy-dns/cloudflare@v0.2.4"];
       hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
     };
-    enableReload = false; # Reload requires the disabled admin endpoint.
+    enableReload = true;
 
-    # Do not leave Caddy's local admin endpoint listening alongside the VIP.
-    globalConfig = "admin off";
+    # Bind Caddy's admin endpoint to a local-only Unix socket (no TCP listener)
+    # so short-lived mTLS client certificate renewals can reload without restarting.
+    globalConfig = ''
+      admin unix//run/caddy/admin.sock|0660
+      grace_period 10s
+    '';
 
-    virtualHosts = {
-      # Explicit HTTP catch-all keeps redirects on the VIP.
-      "http://".extraConfig = ''
-        bind ${vip}
-
-        handle {
-          redir https://dorn.haus{uri} permanent
-        }
-      '';
-
-      "dorn.haus".extraConfig = ''
-        bind ${vip}
-        tls {
-          issuer acme {
-            dir https://acme-v02.api.letsencrypt.org/directory
-            disable_http_challenge
-            disable_tlsalpn_challenge
-            dns cloudflare {file.{$CADDY_CREDENTIALS_DIRECTORY}/cloudflare}
-            resolvers 1.1.1.1 1.0.0.1
+    virtualHosts =
+      {
+        # Explicit HTTP catch-all keeps redirects on the VIP.
+        "http://".extraConfig = ''
+          bind ${vip}
+          ${lib.optionalString hasPocketId ''
+            @auth host ${pocketId.subdomain}.${domain}
+            handle @auth {
+              redir https://${pocketId.subdomain}.${domain}{uri} permanent
+            }
+          ''}
+          handle {
+            redir https://${domain}{uri} permanent
           }
-        }
-        respond "OK" 200
-      '';
-    };
+        '';
+
+        "${domain}".extraConfig = ''
+          bind ${vip}
+          ${acmeTls}
+          respond "OK" 200
+        '';
+      }
+      // lib.optionalAttrs hasPocketId {
+        "${pocketId.subdomain}.${domain}".extraConfig = ''
+          bind ${vip}
+          ${acmeTls}
+          reverse_proxy https://${pocketIdFqdn}:${toString pocketId.port} {
+            header_up Host {http.request.host}
+            transport http {
+              tls_server_name ${pocketIdFqdn}
+              tls_trust_pool file ${caFile.path}
+              tls_client_auth ${pki.tls.crt} ${pki.tls.key}
+              tls_timeout 15s
+            }
+          }
+        '';
+      };
   };
 
   systemd.services = {
     # Keepalived must not begin health tracking until Caddy has completed its systemd startup. `ip_nonlocal_bind` above
     # makes this valid on the standby.
     caddy = {
+      after = lib.optional hasPocketId "issue-tls-certificate.service";
+      wants = lib.optional hasPocketId "issue-tls-certificate.service";
       before = ["keepalived.service"];
       requiredBy = ["keepalived.service"];
-      # systemd reads the root-only SOPS secret before dropping privileges.
-      serviceConfig.LoadCredential = ["cloudflare:${cloudflareToken}"];
+      serviceConfig = {
+        RuntimeDirectory = "caddy";
+        RuntimeDirectoryMode = "0750";
+        SupplementaryGroups = lib.optional hasPocketId "tls";
+        # systemd reads the root-only SOPS secret before dropping privileges.
+        LoadCredential = ["cloudflare:${cloudflareToken}"];
+      };
       environment.CADDY_CREDENTIALS_DIRECTORY = "%d";
+    };
+
+    issue-tls-certificate = lib.mkIf hasPocketId {
+      serviceConfig.ExecStartPost = [
+        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart caddy.service"
+      ];
     };
 
     keepalived = {

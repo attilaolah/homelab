@@ -48,6 +48,10 @@ let
       "aria"
       "ilex"
     ];
+    # Socket-activated Pocket ID OIDC provider served behind TLS 1.3 mTLS.
+    pocket_id = [
+      "aloe"
+    ];
     # Highly available Tang servers behind VIP 192.168.1.54:7654 (TPM 1.2-sealed keys).
     tang = [
       "acer"

@@ -1,0 +1,103 @@
+# Pocket ID
+
+`aloe` runs [Pocket ID](https://pocket-id.org/) (tagged `pocket_id` in
+`inventory/data.nix`), exposed externally as `https://auth.dorn.haus` through
+the Caddy VRRP peers (`aria` and `ilex`).
+
+## Architecture
+
+Pocket ID 3.5.0 supports native TLS 1.3 and systemd socket activation
+(`SYSTEMD_SOCKET=true`), but does not natively support mutual TLS client
+certificate authentication or automatic idle shutdown. To get both on `aloe`
+without adding a heavy reverse proxy:
+
+1. **`pocket-id-proxy.socket` / `pocket-id-proxy.service`**: listens on
+   `192.168.1.116:1411` (firewall restricted to the `caddy` hosts `aria` and
+   `ilex`) and runs `systemd-socket-proxyd --exit-idle-time=10min` forwarding to
+   `127.0.0.1:1412`.
+2. **`pocket-id-tls.service` (`stunnel`)**: terminates TLS 1.3+ mTLS on
+   `127.0.0.1:1412` using `aloe`'s short-lived internal PKI certificate
+   (`/run/pki/tls/tls.{crt,key}`), verifies client certificates against the
+   cluster's cold ML-DSA-65 root CA (`tls-ca`), requires a matching client DNS
+   SAN (`aria.node.dorn.haus` or `ilex.node.dorn.haus`), and forwards plaintext
+   HTTP to `/run/pocket-id/pocket-id.sock`.
+3. **`pocket-id.socket` / `pocket-id.service`**: holds the private Unix socket
+   `/run/pocket-id/pocket-id.sock` (`0660 pocket-id:pocket-id`) and launches
+   Pocket ID on demand (`SYSTEMD_SOCKET=true`, SQLite under `/var/lib/pocket-id`
+   on LUKS2).
+
+Both `pocket-id-tls.service` and `pocket-id.service` set
+`StopWhenUnneeded=true`. After Caddy closes its idle keep-alive connections
+(2 minutes) and `systemd-socket-proxyd` sees 10 minutes of inactivity, the proxy
+exits and systemd stops both `stunnel` and Pocket ID until the next request.
+
+When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
+2 days:
+
+- On `aloe`, `issue-tls-certificate.service` triggers
+  `systemctl --no-block try-reload-or-restart pocket-id-tls.service` (sending
+  `SIGHUP` to `stunnel` only if active; no-op while idle).
+- On `aria` and `ilex`, `issue-tls-certificate.service` triggers
+  `systemctl --no-block try-reload-or-restart caddy.service`, which reloads
+  Caddy's upstream `tls_client_auth` keypair via its local Unix admin socket
+  (`/run/caddy/admin.sock`) without dropping keepalived/VRRP.
+
+## Initial rollout
+
+1. Generate `aloe`'s per-machine encryption key (encrypted to `aloe` and the
+   operator admin key via Clan SOPS):
+
+   ```sh
+   clan vars generate aloe --generator pocket-id
+   ```
+
+2. Commit the generated encrypted variable under `vars/per-machine/aloe/pocket-id/`.
+3. Deploy `aloe`, `aria`, and `ilex` (deploy `aloe` first, or deploy all three):
+
+   ```sh
+   clan machines update aloe aria ilex --build-host localhost
+   ```
+
+4. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or
+   the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue
+   the staging Let's Encrypt certificate via Cloudflare DNS-01.
+
+## Verification
+
+Confirm Pocket ID stays stopped at rest on `aloe`:
+
+```sh
+clan ssh aloe -c systemctl is-active pocket-id-proxy.socket pocket-id.socket pocket-id-tls.service pocket-id.service
+```
+
+Expected: both `.socket` units are `active`, and both `.service` units are
+`inactive` until a request arrives.
+
+Verify end-to-end through Caddy (staging certificate, so `-k` is needed until
+Caddy switches to production Let's Encrypt):
+
+```sh
+curl -kI --resolve auth.dorn.haus:443:192.168.1.43 https://auth.dorn.haus/healthz
+```
+
+Expected: HTTP `204` after a brief cold-start pause, and `pocket-id.service` +
+`pocket-id-tls.service` become `active` on `aloe` (and wind back down to
+`inactive` after ~12 minutes of inactivity).
+
+Verify mTLS enforcement directly from `aria` (should succeed) and from a
+non-Caddy host or without a client certificate (should fail):
+
+```sh
+clan ssh aria -c curl -fsS --tlsv1.3 \
+  --cacert /etc/ssl/certs/ca-bundle.crt \
+  --cert /run/pki/tls/tls.crt \
+  --key /run/pki/tls/tls.key \
+  https://aloe.node.dorn.haus:1411/healthz -w '%{http_code}\n'
+```
+
+## First-time Pocket ID setup
+
+Once `https://auth.dorn.haus` is reachable with a trusted certificate (after
+switching Caddy from Let's Encrypt staging to production, since WebAuthn/passkeys
+require a browser-trusted HTTPS origin), open `https://auth.dorn.haus/setup` to
+register the initial admin passkey.
