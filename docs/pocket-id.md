@@ -51,14 +51,29 @@ When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
    clan vars generate aloe --generator pocket-id
    ```
 
-2. Commit the generated encrypted variable under `vars/per-machine/aloe/pocket-id/`.
-3. Deploy `aloe`, `aria`, and `ilex` (deploy `aloe` first, or deploy all three):
+2. Store the MaxMind license key for GeoLite2 City lookups (enter it at the
+   hidden prompt):
+
+   ```sh
+   clan vars generate aloe --generator maxmind --regenerate
+   ```
+
+   `MAXMIND_LICENSE_KEY` is loaded into `services.pocket-id.credentials` via
+   systemd `LoadCredential` (Pocket ID will not start until this credential is
+   generated and deployed). To rotate the key later, rerun the same command,
+   commit, and redeploy `aloe`. Pocket ID downloads `GeoLite2-City.mmdb`
+   asynchronously into `/var/lib/pocket-id/cache` on first wake-up and refreshes
+   it every 14 days.
+
+3. Commit the generated encrypted variables under
+   `vars/per-machine/aloe/pocket-id/` and `vars/shared/maxmind/`.
+4. Deploy `aloe`, `aria`, and `ilex` (deploy `aloe` first, or deploy all three):
 
    ```sh
    clan machines update aloe aria ilex --build-host localhost
    ```
 
-4. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or
+5. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or
    the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue
    the staging Let's Encrypt certificate via Cloudflare DNS-01.
 

@@ -20,6 +20,7 @@
 
   caddyHosts = machineData.tags.caddy or [];
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
+  maxmindFile = config.clan.core.vars.generators.maxmind.files."license-key";
 
   stunnelConf = pkgs.writeText "pocket-id-stunnel.conf" (
     ''
@@ -57,16 +58,32 @@ in {
     }
   ];
 
-  # Per-machine Pocket ID encryption key encrypted to this host via Clan SOPS.
-  clan.core.vars.generators.pocket-id = {
-    files."encryption-key" = {
-      secret = true;
-      deploy = true;
+  clan.core.vars.generators = {
+    # Per-machine Pocket ID encryption key encrypted to this host via Clan SOPS.
+    pocket-id = {
+      files."encryption-key" = {
+        secret = true;
+        deploy = true;
+      };
+      runtimeInputs = with pkgs; [coreutils openssl];
+      script = ''
+        openssl rand -base64 32 | tr -d '\n' > "$out/encryption-key"
+      '';
     };
-    runtimeInputs = with pkgs; [coreutils openssl];
-    script = ''
-      openssl rand -base64 32 | tr -d '\n' > "$out/encryption-key"
-    '';
+
+    # Shared MaxMind license key for GeoLite2 City downloads; deployed only to hosts that reference it.
+    maxmind = {
+      share = true;
+      prompts."license-key" = {
+        type = "hidden";
+        persist = true;
+        description = "MaxMind license key for GeoLite2 City database downloads";
+      };
+      files."license-key" = {
+        secret = true;
+        deploy = true;
+      };
+    };
   };
 
   networking.firewall.extraInputRules =
@@ -80,7 +97,10 @@ in {
 
   services.pocket-id = {
     enable = true;
-    credentials.ENCRYPTION_KEY = config.clan.core.vars.generators.pocket-id.files."encryption-key".path;
+    credentials = {
+      ENCRYPTION_KEY = config.clan.core.vars.generators.pocket-id.files."encryption-key".path;
+      MAXMIND_LICENSE_KEY = maxmindFile.path;
+    };
     settings = {
       APP_URL = "https://${common.subdomain}.${domain}";
       TRUST_PROXY = true;
