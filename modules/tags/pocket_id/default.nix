@@ -150,13 +150,30 @@ in {
         };
       };
 
+      pocket-id-ensure-tls-cert = {
+        description = "Ensure a usable internal TLS certificate exists for Pocket ID";
+        after = ["issue-tls-certificate.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe (pkgs.writeShellApplication {
+            name = "ensure-pocket-id-tls-cert";
+            runtimeInputs = with pkgs; [openssl systemd];
+            text = template ./ensure_tls_cert.sh {
+              tlsCert = pki.tls.crt;
+              tlsKey = pki.tls.key;
+            };
+          });
+        };
+      };
+
       pocket-id-tls = {
         description = "mTLS terminator for Pocket ID";
         after = [
           "issue-tls-certificate.service"
+          "pocket-id-ensure-tls-cert.service"
           "pocket-id.socket"
         ];
-        wants = ["issue-tls-certificate.service"];
+        wants = ["pocket-id-ensure-tls-cert.service"];
         requires = [
           "pocket-id.socket"
           "pocket-id.service"
@@ -235,7 +252,15 @@ in {
       };
 
       issue-tls-certificate.serviceConfig.ExecStartPost = [
-        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart pocket-id-tls.service"
+        (lib.getExe (pkgs.writeShellApplication {
+          name = "reload-pocket-id-tls";
+          runtimeInputs = [pkgs.systemd];
+          text = ''
+            if systemctl is-active --quiet pocket-id-tls.service; then
+              exec systemctl --no-block reload pocket-id-tls.service
+            fi
+          '';
+        }))
       ];
     };
   };

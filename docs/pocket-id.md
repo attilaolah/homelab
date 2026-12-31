@@ -34,13 +34,17 @@ exits and systemd stops both `stunnel` and Pocket ID until the next request.
 When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
 2 days:
 
-- On `aloe`, `issue-tls-certificate.service` triggers
-  `systemctl --no-block try-reload-or-restart pocket-id-tls.service` (sending
-  `SIGHUP` to `stunnel` only if active; no-op while idle).
-- On `aria` and `ilex`, `issue-tls-certificate.service` triggers
-  `systemctl --no-block try-reload-or-restart caddy.service`, which reloads
-  Caddy's upstream `tls_client_auth` keypair via its local Unix admin socket
-  (`/run/caddy/admin.sock`) without dropping keepalived/VRRP.
+- On `aloe`, `issue-tls-certificate.service` sends `SIGHUP` to
+  `pocket-id-tls.service` (`systemctl --no-block reload pocket-id-tls.service`)
+  only if it is currently active (no-op while idle). On wake-up,
+  `pocket-id-ensure-tls-cert.service` checks for a non-expired certificate on
+  disk and only invokes `issue-tls-certificate.service` if no usable certificate
+  exists yet.
+- On `aria` and `ilex`, `issue-tls-certificate.service` reloads `caddy.service`
+  via its local Unix admin socket (`/run/caddy/admin.sock`) without dropping
+  keepalived/VRRP when Caddy is active, or clears a failed state and starts
+  `caddy.service` and `keepalived.service` if Caddy previously failed waiting
+  for its initial certificate.
 
 ## Initial rollout
 
@@ -75,17 +79,22 @@ When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
    ```
 
 5. Create the initial admin account directly on `aloe` while Caddy does not yet
-   expose Pocket ID (as soon as any user exists in the `users` table,
-   `/setup` and `/api/signup/setup` are permanently closed):
+   expose Pocket ID (as soon as any user exists in the `users` table, `/setup`
+   and `/api/signup/setup` are permanently closed). Start
+   `pocket-id-proxy.service` so `pocket-id.service` (which sets
+   `StopWhenUnneeded=true`) stays up for the request; this requires `aloe` to
+   already have its internal TLS certificate (`/run/pki/tls/tls.{crt,key}`).
+   Stopping `pocket-id-proxy.service` afterward lets `pocket-id-tls.service`
+   and `pocket-id.service` stop automatically:
 
    ```sh
    clan ssh aloe -c bash -c '
-     systemctl start pocket-id.service
+     systemctl start pocket-id-proxy.service
      curl -fsS --unix-socket /run/pocket-id/pocket-id.sock \
        -H "Content-Type: application/json" \
        -d "{\"username\":\"<user>\",\"email\":\"<email>\",\"firstName\":\"<first>\",\"lastName\":\"<last>\"}" \
        http://localhost/api/signup/setup
-     systemctl stop pocket-id.service
+     systemctl stop pocket-id-proxy.service
    '
    ```
 
@@ -110,8 +119,9 @@ When `issue-tls-certificate.timer` renews `/run/pki/tls/tls.{crt,key}` every
        -p User=pocket-id -p Group=pocket-id \
        -p WorkingDirectory=/var/lib/pocket-id \
        -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/vars/per-machine/aloe/pocket-id/encryption-key \
+       -E PATH=/run/current-system/sw/bin \
        -E APP_URL=https://auth.dorn.haus \
-       bash -c "export ENCRYPTION_KEY=\"\$(systemd-creds cat ENCRYPTION_KEY_FILE)\"; exec pocket-id one-time-access-token <user>"
+       /run/current-system/sw/bin/bash -c "export ENCRYPTION_KEY=\"\$(systemd-creds cat ENCRYPTION_KEY_FILE)\"; exec /run/current-system/sw/bin/pocket-id one-time-access-token <user>"
    '
    ```
 
@@ -149,7 +159,8 @@ clan ssh aria -c curl -fsS --tlsv1.3 \
 
 ## Recovery and reset
 
-- **Lost passkeys:** reuse the `pocket-id one-time-access-token <user>` command
+- **Lost passkeys:** reuse the transient-service
+  `/run/current-system/sw/bin/pocket-id one-time-access-token <user>` command
   from step 8 above to mint a 1-hour login link (`https://auth.dorn.haus/lc/<token>`)
   with passkey enrollment enabled.
 - **Reset to a blank database:** block external traffic first, then stop the

@@ -169,7 +169,11 @@ in {
 
     issue-tls-certificate = lib.mkIf hasPocketId {
       serviceConfig.ExecStartPost = [
-        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart caddy.service"
+        (lib.getExe (pkgs.writeShellApplication {
+          name = "reload-caddy-tls";
+          runtimeInputs = [pkgs.systemd];
+          text = builtins.readFile ./reload_caddy.sh;
+        }))
       ];
     };
 
