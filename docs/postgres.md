@@ -24,7 +24,10 @@
   - `iris` has `failover_priority: 100` and `acer` has `failover_priority: 50`.
   - Synchronous replication is enabled (`synchronous_mode: true`) with automatic
     degradation (`synchronous_mode_strict: false`) so writes have zero RPO while
-    both nodes are healthy and never stall if the standby is offline.
+    both nodes are healthy. If the standby fails unexpectedly, commits may
+    temporarily block until Patroni's next HA loop removes the unavailable
+    standby (up to `ttl`, 30 seconds in the worst case), after which writes
+    resume asynchronously.
   - **PostgreSQL TLS & auth:** `ssl = on`, `ssl_min_protocol_version = 'TLSv1.3'`,
     rejecting all plaintext TCP (`hostnossl`). LAN clients (`192.168.1.0/24`)
     must authenticate with **both** a valid client certificate signed by
@@ -35,28 +38,40 @@
     mode `0770`) with `local all all trust`, so `root` can drop into the local
     instance directly via `psql -U postgres` without exposing passwordless
     access to unprivileged local users.
-  - **Patroni REST API (`:8008`):** enforces mTLS (`verify_client: required`)
-    and is firewalled to `iris` and `acer` only.
-  - **Secrets:** `postgres/superuser-password` and `postgres/replication-password`
-    are stored as shared Clan SOPS secrets deployed only to `iris` and `acer`
-    and passed to Patroni via systemd `LoadCredential`.
+  - **Patroni REST API (`:8008`):** enforces both mTLS (`verify_client:
+required`) and HTTP Basic authentication (`patroni/restapi-password`, loaded
+    via `LoadCredential`), and is firewalled to `iris` and `acer` only. A
+    `patronictl` wrapper reads the REST API password from
+    `/run/secrets/vars/patroni/restapi-password` (`0400 root:root`) for `root`,
+    preventing unprivileged workloads in group `tls` from authenticating to
+    admin endpoints.
+  - **Secrets:** `postgres/superuser-password`, `postgres/replication-password`,
+    and `patroni/restapi-password` are stored as shared Clan SOPS secrets
+    deployed only to `iris` and `acer` and passed to Patroni via systemd
+    `LoadCredential`.
   - **Cert rotation:** `issue-tls-certificate.service` triggers
     `systemctl --no-block try-reload-or-restart patroni.service` (`SIGHUP`),
     reloading both Patroni's REST API TLS and PostgreSQL's SSL configuration
     with zero dropped connections.
-  - **Watchdog:** Patroni's watchdog is disabled (`mode: off`) because systemd
-    already owns the hardware watchdog on `iris` and `acer`.
+  - **Watchdog:** `patroni-watchdog.service` loads `softdog` after hardware udev
+    probing settles so systemd keeps exclusive ownership of the hardware
+    watchdog (`/dev/watchdog0`, `iTCO_wdt`) while Patroni gets a dedicated
+    software watchdog at `/dev/watchdog_patroni` (`0600 patroni:patroni`).
+    Patroni runs with `watchdog.mode = "required"` (`safety_margin = 5`, 25s
+    timeout vs 30s leader TTL) to fence a hung leader before failover.
 
 ## Initial rollout
 
-1. Generate the shared PostgreSQL superuser and replication passwords
-   (encrypted to `iris`, `acer`, and the operator admin key via Clan SOPS):
+1. Generate the shared PostgreSQL and Patroni REST API passwords (encrypted to
+   `iris`, `acer`, and the operator admin key via Clan SOPS):
 
    ```sh
    clan vars generate iris acer --generator postgres
+   clan vars generate iris acer --generator patroni
    ```
 
-2. Commit the generated encrypted variables under `vars/shared/postgres/`.
+2. Commit the generated encrypted variables under `vars/shared/postgres/` and
+   `vars/shared/patroni/`.
 3. Deploy `hoya` and `iris` first, wait until `iris` initializes as the `locker`
    primary (`clan ssh iris -c bash -lc 'patronictl list'`), then deploy `acer`
    to complete the 3-node etcd quorum and join as synchronous standby:
@@ -99,12 +114,20 @@ postgresql://<role>:<password>@iris.node.dorn.haus:5432,acer.node.dorn.haus:5432
 ```
 
 Applications connecting over mTLS need read access to `/run/pki/tls/tls.key`
-(add the service to `SupplementaryGroups = ["tls"]`).
+(add the service to `SupplementaryGroups = ["tls"]`). PostgreSQL still requires
+per-role `scram-sha-256` passwords, and Patroni's REST API requires its separate
+`root`-only admin password.
 
 ## Planned switchover
 
-To move the primary back to `iris` after a failover or before maintenance on
-`iris`:
+Before maintenance on `iris` (while `iris` is leader), move leadership to
+`acer`:
+
+```sh
+clan ssh iris -c bash -lc 'patronictl switchover --candidate acer --force'
+```
+
+To move leadership back to `iris` after a failover or maintenance:
 
 ```sh
 clan ssh iris -c bash -lc 'patronictl switchover --candidate iris --force'
