@@ -95,6 +95,9 @@
         ciPackages =
           [(pythonFor pkgs)]
           ++ (with pkgs; [
+            markdownlint-cli2
+            prek
+            prettier
             pyright
             ruff
             ty
@@ -117,7 +120,6 @@
             ++ (with pkgs; [
               gnupg_25_experimental
               go-task
-              prek
             ])
             ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
               # 1st party (overlays)

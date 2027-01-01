@@ -5,6 +5,10 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/actions_lock.yaml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/prek.yaml':
+        - 'actions/checkout@v7.0.1'
+        - 'determinatesystems/magic-nix-cache-action@v15'
+        - 'determinatesystems/nix-installer-action@v23'
     '.github/workflows/quality_analysis.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'

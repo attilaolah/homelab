@@ -1,3 +1,5 @@
+#:schema https://www.schemastore.org/prek.json
+
 [[repos]]
 repo = "local"
 
@@ -46,3 +48,21 @@ name = "disallow classical age public keys"
 entry = '\bage1(?!pq1)[a-z0-9]{20,}\b'
 language = "pygrep"
 types = ["text"]
+
+[[repos.hooks]]
+id = "prettier"
+name = "prettier"
+# The upstream wrapper discovers Node plugins, none of which are used here.
+entry = "prettier --write --ignore-unknown --experimental-cli --no-cache --"
+language = "system"
+types = ["text"]
+files = '\.md$'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "markdownlint-cli2"
+name = "markdownlint-cli2"
+entry = "markdownlint-cli2 --fix --"
+language = "system"
+files = '\.md$'
+stages = ["pre-commit"]
