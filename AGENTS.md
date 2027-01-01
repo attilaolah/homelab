@@ -10,12 +10,8 @@
 - Write Markdown prose with one sentence per line (no line length limit) for easier searching and review, and keep Markdown tables compact (`<!-- prettier-ignore -->` above tables).
 - Documentation is a wiki under `docs/`: one topic per page (ideally under about 100 lines), a `Related:` line of links under the title, consistent headings (`## Procedure`, `## Verification`, `## Troubleshooting`), and relative links between pages.
   List every new page in `docs/index.md`; `tests/test_docs.py` (pytest) rejects broken links, missing anchors, and unlisted pages.
-  Use underscores rather than dashes in file names (enforced repo-wide by the prek `deny-filename-pattern` hook, excluding `vars/`, `sops/`, `LICENSE-*`, and `sonar-project.properties`).
 
 ## Formatting and checks
 
-- Format Nix files with alejandra.
-- Format JSON, Markdown, and other supported text formats with Prettier.
-- Lint Markdown files with markdownlint-cli2.
-- Check shell files with shellcheck.
-- Check GitHub Actions workflows with zizmor.
+- Run `prek run --all-files`.
+- Run `pytest`.
