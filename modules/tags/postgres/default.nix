@@ -116,13 +116,17 @@ in {
     # at /dev/watchdog_patroni.
     softwareWatchdog = false;
 
-    environmentFiles = {
-      PATRONI_SUPERUSER_PASSWORD = "/run/credentials/patroni.service/superuser-password";
-      PATRONI_REPLICATION_PASSWORD = "/run/credentials/patroni.service/replication-password";
-      PATRONI_REWIND_PASSWORD = "/run/credentials/patroni.service/superuser-password";
-      PATRONI_RESTAPI_PASSWORD = "/run/credentials/patroni.service/restapi-password";
-      PATRONI_ETCD3_PASSWORD = "/run/credentials/patroni.service/etcd-patroni-password";
-    };
+    environmentFiles =
+      lib.mapAttrs' (name: cred: {
+        name = "PATRONI_${name}_PASSWORD";
+        value = "/run/credentials/patroni.service/${cred}-password";
+      }) {
+        SUPERUSER = "superuser";
+        REPLICATION = "replication";
+        REWIND = "superuser";
+        RESTAPI = "restapi";
+        ETCD3 = "etcd-patroni";
+      };
 
     settings = {
       restapi = {
