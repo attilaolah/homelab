@@ -1,5 +1,7 @@
 # Tailscale onboarding
 
+Related: [Secret rotation](../security/secret_rotation.md), [Index](../index.md).
+
 All inventory machines join Tailscale using an auth key that assigns `tag:locker`.
 Before deploying, configure `tag:locker` and its tag owners in the tailnet policy, then create a **reusable**, non-ephemeral auth key tagged with `tag:locker` in the Tailscale admin console.
 The key must be authorized to assign the tag.

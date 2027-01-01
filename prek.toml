@@ -66,3 +66,14 @@ entry = "markdownlint-cli2 --fix --"
 language = "system"
 files = '\.md$'
 stages = ["pre-commit"]
+
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "deny-filename-pattern"
+name = "filenames contain no dashes"
+args = ["--", "-"]
+exclude = '^(vars|sops)/|^LICENSE-|^sonar-project\.properties$'
+types = []
+stages = ["pre-commit"]

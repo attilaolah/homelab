@@ -1,5 +1,7 @@
 # Tang HA (Shared VIP + TPM 1.2-Sealed Keys)
 
+Related: [Clevis + Tang enrolment](clevis_tang_enrolment.md), [LUKS overview](luks_overview.md), [Index](../index.md).
+
 `hoya`, `inga`, `iris`, and `acer` provide a highly available Tang endpoint on virtual IP **`192.168.1.54:7654`** (restricted to `192.168.1.0/24`) so LUKS2 hosts can unlock unattended via Clevis on single-node reboots while remaining locked after a full-cluster cold boot.
 
 ## Architecture

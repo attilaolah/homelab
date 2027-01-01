@@ -1,5 +1,7 @@
 # Pocket ID
 
+Related: [Caddy HTTPS](caddy.md), [PKI overview](../pki/overview.md), [Index](../index.md).
+
 `aloe` runs [Pocket ID](https://pocket-id.org/) (tagged `pocket_id` in `inventory/data.nix`), exposed externally as `https://auth.dorn.haus` through the Caddy VRRP peers (`aria` and `ilex`).
 
 ## Architecture

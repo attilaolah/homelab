@@ -1,4 +1,6 @@
-# Security
+# SOPS and operator keys
+
+Related: [Secret rotation](secret_rotation.md), [Rollout conventions](../operations/rollout_conventions.md), [Index](../index.md).
 
 ## SOPS
 
