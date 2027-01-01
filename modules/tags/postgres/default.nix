@@ -247,7 +247,9 @@ in {
     ];
 
     services = {
-      patroni-watchdog = {
+      patroni-watchdog = let
+        udevadm = lib.getExe' pkgs.systemd "udevadm";
+      in {
         description = "Load dedicated software watchdog device for Patroni";
         after = ["systemd-udev-trigger.service"];
         serviceConfig = {
@@ -255,9 +257,9 @@ in {
           RemainAfterExit = true;
         };
         script = ''
-          ${pkgs.systemd}/bin/udevadm settle
-          ${pkgs.kmod}/bin/modprobe softdog
-          ${pkgs.systemd}/bin/udevadm trigger --subsystem-match=watchdog --attr-match=identity="Software Watchdog" --action=change --settle
+          ${udevadm} settle
+          ${lib.getExe' pkgs.kmod "modprobe"} softdog
+          ${udevadm} trigger --subsystem-match=watchdog --attr-match=identity="Software Watchdog" --action=change --settle
           test -c ${lib.escapeShellArg watchdogDevice}
         '';
       };
@@ -302,7 +304,7 @@ in {
       };
 
       issue-tls-certificate.serviceConfig.ExecStartPost = [
-        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart patroni.service"
+        "${lib.getExe' pkgs.systemd "systemctl"} --no-block try-reload-or-restart patroni.service"
       ];
     };
   };

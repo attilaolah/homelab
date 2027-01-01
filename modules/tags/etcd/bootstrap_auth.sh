@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-etcdctl="@etcdBin@/etcdctl"
+etcdctl="@etcdctl@"
 root_pw="$(<"@etcdRootPasswordFile@")"
 patroni_pw="$(<"@etcdPatroniPasswordFile@")"
 readonly patroni_user="@etcdPatroniUser@"

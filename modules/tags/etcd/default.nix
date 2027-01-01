@@ -30,7 +30,7 @@
     runtimeInputs = with pkgs; [gnugrep];
     text = template ./bootstrap_auth.sh {
       inherit etcdEndpoints etcdPatroniUser patroniPrefix;
-      etcdBin = "${pkgs.etcd}/bin";
+      etcdctl = lib.getExe' pkgs.etcd "etcdctl";
       etcdRootPasswordFile = etcdVars."root-password".path;
       etcdPatroniPasswordFile = etcdVars."patroni-password".path;
       caFile = caFile.path;
