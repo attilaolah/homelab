@@ -7,13 +7,24 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 import json
 import os
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import]
+import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
+import pexpect
 import pytest
+from pexpect.popen_spawn import PopenSpawn
 
 ROOT = Path(__file__).resolve().parents[1]
 MACHINES = {"acer": "192.0.2.1", "hoya": "192.0.2.2", "sida": "192.0.2.3"}
+
+
+class Result(NamedTuple):
+    """The exit status and separate output streams of a command."""
+
+    returncode: int
+    stdout: str
+    stderr: str
 
 
 @pytest.fixture
@@ -44,28 +55,47 @@ def ping_env(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def _run(ping_env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+def _run(ping_env: dict[str, str], *args: str) -> Result:
     task = shutil.which("task", path=ping_env["PATH"])
     assert task is not None
-    return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-        [task, "--silent", "ping", *args],
-        cwd=ROOT,
-        env=ping_env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stderr_file:
+
+        def redirect_stderr() -> None:
+            os.dup2(stderr_file.fileno(), 2)
+
+        child = PopenSpawn(
+            [task, "--silent", "ping", *args],
+            cwd=str(ROOT),
+            env=ping_env,
+            encoding="utf-8",
+            timeout=60,
+            preexec_fn=redirect_stderr,
+        )
+        try:
+            child.sendeof()
+            child.expect(pexpect.EOF)
+            stdout = child.before
+            assert isinstance(stdout, str)
+            returncode = child.proc.wait(timeout=60)
+        finally:
+            if child.proc.poll() is None:
+                child.proc.kill()
+                child.proc.wait(timeout=60)
+        stderr_file.seek(0)
+        stderr = stderr_file.read()
+    return Result(returncode, stdout, stderr)
 
 
 def _probes(ping_env: dict[str, str]) -> list[str]:
     return Path(ping_env["FAKE_PING_LOG"]).read_text(encoding="utf-8").splitlines()
 
 
-def test_direnv_watches_update_machines_sources() -> None:
-    """Changes to the packaged helper cause direnv to reload it."""
+def test_direnv_watches_machine_data_not_helper_sources() -> None:
+    """Helper source changes require an explicit direnv reload."""
     envrc = (ROOT / ".envrc").read_text(encoding="utf-8")
-    assert "watch_file overlays/update_machines/default.nix" in envrc
-    assert "watch_file overlays/update_machines/update.sh" in envrc
+    assert "watch_file inventory/data.nix" in envrc
+    assert "watch_file overlays/update_machines/default.nix" not in envrc
+    assert "watch_file overlays/update_machines/update.sh" not in envrc
 
 
 def test_ping_all_hosts_in_default_order(ping_env: dict[str, str]) -> None:
@@ -84,7 +114,9 @@ def test_ping_selected_hosts_continues_after_failure(ping_env: dict[str, str]) -
     assert result.returncode != 0
     assert _probes(ping_env) == [f"-c 1 {MACHINES['sida']}", f"-c 1 {MACHINES['acer']}"]
     assert "sida (192.0.2.3) is unreachable" in result.stderr
+    assert "sida (192.0.2.3) is unreachable" not in result.stdout
     assert "acer (192.0.2.1) is reachable" in result.stdout
+    assert "acer (192.0.2.1) is reachable" not in result.stderr
 
 
 def test_ping_rejects_unknown_hosts_before_probing(ping_env: dict[str, str]) -> None:

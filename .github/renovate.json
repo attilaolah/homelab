@@ -1,27 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "dependencyDashboard": true,
-  "enabledManagers": [
-    "custom.regex",
-    "github-actions",
-    "nix"
-  ],
+  "enabledManagers": ["custom.regex", "github-actions", "nix"],
   "nix": {
     "enabled": true
   },
-  "ignorePaths": [
-    "/results/**"
-  ],
+  "ignorePaths": ["/results/**"],
   "packageRules": [
     {
       "description": "Auto-merge GitHub actions minor updates",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
     }
   ],
@@ -29,9 +18,7 @@
     {
       "customType": "regex",
       "description": "Update Caddy plugin versions",
-      "managerFilePatterns": [
-        "/\\.nix$/"
-      ],
+      "managerFilePatterns": ["/\\.nix$/"],
       "matchStrings": [
         "(?m)^# renovate: datasource=(?<datasource>github-releases)\\r?\\n\"github\\.com/(?<depName>[^@\"\\r\\n]+)@(?<currentValue>[^\"\\s\\r\\n]+)\"$"
       ]

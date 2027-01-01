@@ -95,12 +95,19 @@
         ciPackages =
           [(pythonFor pkgs)]
           ++ (with pkgs; [
+            alejandra
+            go-task
+            jq
             markdownlint-cli2
             prek
             prettier
             pyright
             ruff
+            shellcheck
             ty
+            yamlfmt
+            yamllint
+            zizmor
           ]);
       in {
         ci = pkgs.mkShell {
@@ -119,7 +126,6 @@
             ++ ciPackages
             ++ (with pkgs; [
               gnupg_25_experimental
-              go-task
             ])
             ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
               # 1st party (overlays)

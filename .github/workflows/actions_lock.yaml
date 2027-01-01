@@ -24,6 +24,6 @@ jobs:
     - name: Verify workflow dependency lockfile
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
+      run: |-
         gh extension install github/gh-actions-lock --pin v0.4.1
         gh actions-lock --verify
