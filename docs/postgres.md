@@ -9,10 +9,17 @@
 
 - **etcd (`acer`, `hoya`, `iris`):**
   - Peer traffic (`:2380`) and client traffic (`:2379`) enforce **TLS 1.3+
-    mTLS** using each host's short-lived internal PKI certificate
-    (`/run/pki/tls/tls.{crt,key}`) verified against the cold ML-DSA-65 root CA
-    (`tls-ca`). Peer certificates are additionally pinned to
-    `{acer,hoya,iris}.node.dorn.haus`.
+    mTLS** using each host's short-lived SAN-only internal PKI certificate
+    (`/run/pki/tls/tls.{crt,key}`, empty `Subject` with `critical` SAN)
+    verified against the cold ML-DSA-65 root CA (`tls-ca`). Peer certificates
+    are additionally pinned to `{acer,hoya,iris}.node.dorn.haus`.
+  - **etcd RBAC:** client access (`:2379`) additionally enforces etcd v3
+    authentication (`etcdctl auth enable`). The `root` user is wrapped into
+    `etcdctl` for local `root` shells via `/run/secrets/vars/etcd/root-password`
+    (`0400 root:root`), while Patroni authenticates as user `patroni` with
+    `readwrite` permission restricted to the `/service/locker/` prefix (loaded
+    via `LoadCredential`). Unprivileged processes in group `tls` cannot read or
+    write etcd keys even though they can read `/run/pki/tls/tls.key`.
   - Firewall rules restrict `:2380` to `etcd` peers and `:2379` to `etcd` and
     `postgres` hosts.
   - Tuned for eMMC / small SSD longevity (`AUTO_COMPACTION_RETENTION=1`,
@@ -47,8 +54,9 @@ required`) and HTTP Basic authentication (`patroni/restapi-password`, loaded
     admin endpoints.
   - **Secrets:** `postgres/superuser-password`, `postgres/replication-password`,
     and `patroni/restapi-password` are stored as shared Clan SOPS secrets
-    deployed only to `iris` and `acer` and passed to Patroni via systemd
-    `LoadCredential`.
+    deployed only to `iris` and `acer`, while `etcd/root-password` and
+    `etcd/patroni-password` are deployed to `acer`, `hoya`, and `iris`. All
+    Patroni credentials are passed via systemd `LoadCredential`.
   - **Cert rotation:** `issue-tls-certificate.service` triggers
     `systemctl --no-block try-reload-or-restart patroni.service` (`SIGHUP`),
     reloading both Patroni's REST API TLS and PostgreSQL's SSL configuration
@@ -62,32 +70,35 @@ required`) and HTTP Basic authentication (`patroni/restapi-password`, loaded
 
 ## Initial rollout
 
-1. Generate the shared PostgreSQL and Patroni REST API passwords (encrypted to
-   `iris`, `acer`, and the operator admin key via Clan SOPS):
+1. Generate the shared etcd, PostgreSQL, and Patroni REST API passwords
+   (encrypted via Clan SOPS):
 
    ```sh
+   clan vars generate acer hoya iris --generator etcd
    clan vars generate iris acer --generator postgres
    clan vars generate iris acer --generator patroni
    ```
 
-2. Commit the generated encrypted variables under `vars/shared/postgres/` and
-   `vars/shared/patroni/`.
+2. Commit the generated encrypted variables under `vars/shared/etcd/`,
+   `vars/shared/postgres/`, and `vars/shared/patroni/`.
 3. Deploy `hoya` and `iris` first, wait until `iris` initializes as the `locker`
    primary (`clan ssh iris -c bash -lc 'patronictl list'`), then deploy `acer`
-   to complete the 3-node etcd quorum and join as synchronous standby:
+   to complete the 3-node etcd quorum and join as synchronous standby. Finally,
+   enable etcd RBAC (idempotent):
 
    ```sh
    clan machines update hoya iris --build-host localhost
    clan ssh iris -c bash -lc 'patronictl list'
    clan machines update acer --build-host localhost
+   clan ssh iris -c etcd-bootstrap-auth
    ```
 
 ## Verification
 
-Check etcd quorum health (from `iris`, `acer`, or `hoya`):
+Check etcd quorum health and RBAC status (from `iris`, `acer`, or `hoya`):
 
 ```sh
-clan ssh iris -c bash -lc 'etcdctl endpoint health --cluster'
+clan ssh iris -c bash -lc 'etcdctl endpoint health --cluster && etcdctl auth status'
 ```
 
 Check Patroni cluster state (expected: `iris` as `Leader`, `acer` as
@@ -115,8 +126,8 @@ postgresql://<role>:<password>@iris.node.dorn.haus:5432,acer.node.dorn.haus:5432
 
 Applications connecting over mTLS need read access to `/run/pki/tls/tls.key`
 (add the service to `SupplementaryGroups = ["tls"]`). PostgreSQL still requires
-per-role `scram-sha-256` passwords, and Patroni's REST API requires its separate
-`root`-only admin password.
+per-role `scram-sha-256` passwords, while both Patroni's REST API and etcd
+require separate `root`-only / `LoadCredential`-protected passwords.
 
 ## Planned switchover
 

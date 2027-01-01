@@ -17,6 +17,7 @@
   lanSubnet = "192.168.1.0/24";
   socketDir = "/run/postgresql";
   restApiUser = "patroni";
+  etcdPatroniUser = "patroni";
   watchdogDevice = "/dev/watchdog_patroni";
 
   etcdHosts = machineData.tags.etcd or [];
@@ -25,14 +26,17 @@
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   pgVars = config.clan.core.vars.generators.postgres.files;
   patroniVars = config.clan.core.vars.generators.patroni.files;
+  etcdVars = config.clan.core.vars.generators.etcd.files;
 
-  # Wrapper that supplies the root-only Patroni REST API credentials to
-  # patronictl without exposing them to unprivileged users in group `tls`.
+  # Wrapper that supplies the root-only Patroni REST API and etcd RBAC
+  # credentials to patronictl without exposing them to unprivileged users in
+  # group `tls`.
   patronictlWrapper = pkgs.writeShellApplication {
     name = "patronictl";
     text = template ./patronictl.sh {
-      inherit restApiUser;
+      inherit restApiUser etcdPatroniUser;
       restApiPasswordFile = patroniVars."restapi-password".path;
+      etcdPatroniPasswordFile = etcdVars."patroni-password".path;
       patroniBin = "${pkgs.patroni}/bin";
     };
   };
@@ -51,6 +55,10 @@ in {
     {
       assertion = caFile.exists;
       message = "The postgres tag requires the shared ${pki.cluster.ca.gen} root CA certificate to exist.";
+    }
+    {
+      assertion = builtins.elem hostName etcdHosts;
+      message = "The postgres tag requires this host to also be tagged with etcd.";
     }
     {
       assertion = etcdHosts != [];
@@ -127,6 +135,7 @@ in {
       PATRONI_REPLICATION_PASSWORD = "/run/credentials/patroni.service/replication-password";
       PATRONI_REWIND_PASSWORD = "/run/credentials/patroni.service/superuser-password";
       PATRONI_RESTAPI_PASSWORD = "/run/credentials/patroni.service/restapi-password";
+      PATRONI_ETCD3_PASSWORD = "/run/credentials/patroni.service/etcd-patroni-password";
     };
 
     settings = {
@@ -284,7 +293,13 @@ in {
         # Keep retrying at boot if the internal TLS certificate is not yet on disk.
         unitConfig.StartLimitIntervalSec = 0;
 
-        environment.PATRONI_RESTAPI_USERNAME = restApiUser;
+        environment = {
+          PATRONI_RESTAPI_USERNAME = restApiUser;
+          # Patroni 4.x only merges PATRONI_ETCD3_{USERNAME,PASSWORD} from the
+          # environment when another PATRONI_ETCD3_* variable is also present.
+          PATRONI_ETCD3_PROTOCOL = "https";
+          PATRONI_ETCD3_USERNAME = etcdPatroniUser;
+        };
 
         serviceConfig = {
           SupplementaryGroups = ["tls"];
@@ -293,6 +308,7 @@ in {
             "superuser-password:${pgVars."superuser-password".path}"
             "replication-password:${pgVars."replication-password".path}"
             "restapi-password:${patroniVars."restapi-password".path}"
+            "etcd-patroni-password:${etcdVars."patroni-password".path}"
           ];
         };
       };

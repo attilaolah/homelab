@@ -2,20 +2,52 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }: let
   inherit (config.networking) hostName;
 
   machineData = import (inputs.self + /inventory/data.nix);
   pki = import (inputs.self + /modules/lib/pki.nix);
+  template = import (inputs.self + /modules/lib/template.nix);
 
   clientPort = 2379;
   peerPort = 2380;
+  etcdPatroniUser = "patroni";
+  patroniPrefix = "/service/locker/";
 
   etcdHosts = machineData.tags.etcd or [];
   etcdClientHosts = lib.unique (etcdHosts ++ (machineData.tags.postgres or []));
   nodeDomain = config.homelab.node.domain;
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
+  etcdVars = config.clan.core.vars.generators.etcd.files;
+  etcdEndpoints = lib.concatMapStringsSep "," (machine: "https://${machine}.${nodeDomain}:${toString clientPort}") etcdHosts;
+
+  # Wrapper that supplies root's etcd RBAC credentials to etcdctl without
+  # exposing them to unprivileged users in group `tls`.
+  etcdctlWrapper = pkgs.writeShellApplication {
+    name = "etcdctl";
+    text = template ./etcdctl.sh {
+      etcdRootPasswordFile = etcdVars."root-password".path;
+      etcdBin = "${pkgs.etcd}/bin";
+    };
+  };
+
+  # Idempotent helper to configure etcd RBAC (root + scoped patroni role) and
+  # enable authentication.
+  etcdBootstrapAuth = pkgs.writeShellApplication {
+    name = "etcd-bootstrap-auth";
+    runtimeInputs = with pkgs; [gnugrep];
+    text = template ./bootstrap_auth.sh {
+      inherit etcdEndpoints etcdPatroniUser patroniPrefix;
+      etcdBin = "${pkgs.etcd}/bin";
+      etcdRootPasswordFile = etcdVars."root-password".path;
+      etcdPatroniPasswordFile = etcdVars."patroni-password".path;
+      caFile = caFile.path;
+      tlsCert = pki.tls.crt;
+      tlsKey = pki.tls.key;
+    };
+  };
 in {
   assertions = [
     {
@@ -31,6 +63,26 @@ in {
       message = "The etcd tag requires at least one host tagged with etcd.";
     }
   ];
+
+  # Shared only by etcd-tagged hosts (acer, hoya, iris); encrypted with Clan SOPS.
+  clan.core.vars.generators.etcd = {
+    share = true;
+    files = {
+      "root-password" = {
+        secret = true;
+        deploy = true;
+      };
+      "patroni-password" = {
+        secret = true;
+        deploy = true;
+      };
+    };
+    runtimeInputs = with pkgs; [coreutils openssl];
+    script = ''
+      openssl rand -base64 32 | tr -d '\n' > "$out/root-password"
+      openssl rand -base64 32 | tr -d '\n' > "$out/patroni-password"
+    '';
+  };
 
   networking.firewall.extraInputRules =
     lib.concatMapStrings (machine: ''
@@ -95,10 +147,17 @@ in {
     };
   };
 
-  environment.sessionVariables = {
-    ETCDCTL_ENDPOINTS = lib.concatMapStringsSep "," (machine: "https://${machine}.${nodeDomain}:${toString clientPort}") etcdHosts;
-    ETCDCTL_CACERT = caFile.path;
-    ETCDCTL_CERT = pki.tls.crt;
-    ETCDCTL_KEY = pki.tls.key;
+  environment = {
+    systemPackages = [
+      (lib.hiPrio etcdctlWrapper)
+      etcdBootstrapAuth
+    ];
+
+    sessionVariables = {
+      ETCDCTL_ENDPOINTS = etcdEndpoints;
+      ETCDCTL_CACERT = caFile.path;
+      ETCDCTL_CERT = pki.tls.crt;
+      ETCDCTL_KEY = pki.tls.key;
+    };
   };
 }
