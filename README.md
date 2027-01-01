@@ -66,6 +66,7 @@ Operational docs:
 - [LUKS full-disk encryption](docs/luks.md)
 - [PKI and internal ACME](docs/pki.md)
 - [Pocket ID (mTLS)](docs/pocket-id.md)
+- [PostgreSQL HA (Patroni + etcd)](docs/postgres.md)
 - [Security and SOPS key management](docs/security.md)
 - [Tailscale onboarding](docs/tailscale.md)
 - [Tang HA (TPM-sealed VIP)](docs/tang.md)

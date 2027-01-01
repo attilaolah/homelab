@@ -50,9 +50,22 @@ let
       "ilex"
     ];
 
+    # 3-node etcd cluster backing Patroni leader election (TLS 1.3 mTLS).
+    etcd = [
+      "acer"
+      "hoya"
+      "iris"
+    ];
+
     # Pocket ID OIDC provider served behind TLS 1.3 mTLS.
     pocket_id = [
       "aloe"
+    ];
+
+    # HA PostgreSQL 19 cluster managed by Patroni (iris primary, acer sync standby).
+    postgres = [
+      "acer"
+      "iris"
     ];
 
     # Highly available Tang servers behind VIP 192.168.1.54:7654 (TPM 1.2-sealed keys).
