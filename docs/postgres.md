@@ -15,7 +15,7 @@
     are additionally pinned to `{acer,hoya,iris}.node.dorn.haus`.
   - **etcd RBAC:** client access (`:2379`) additionally enforces etcd v3
     authentication (`etcdctl auth enable`). Administrative access uses the
-    `root` user (`/run/secrets/vars/etcd/root-password`, `0400 root:root`),
+    `root` user (`/run/secrets/vars/shared/etcd/root-password`, `0400 root:root`),
     while Patroni authenticates as user `patroni` with `readwrite` permission
     restricted to the `/service/locker/` prefix (loaded via `LoadCredential`).
     Unprivileged processes in group `tls` cannot read or write etcd keys even
@@ -101,7 +101,7 @@ clan ssh iris
 ```
 
 ```sh
-export ETCDCTL_USER="root:$(</run/secrets/vars/etcd/root-password)"
+export ETCDCTL_USER="root:$(</run/secrets/vars/shared/etcd/root-password)"
 etcdctl endpoint health --cluster
 etcdctl auth status
 ```
@@ -113,9 +113,9 @@ as `Sync Standby` with `streaming` state):
 ```sh
 export PATRONI_ETCD3_PROTOCOL=https \
   PATRONI_ETCD3_USERNAME=patroni \
-  PATRONI_ETCD3_PASSWORD="$(</run/secrets/vars/etcd/patroni-password)" \
+  PATRONI_ETCD3_PASSWORD="$(</run/secrets/vars/shared/etcd/patroni-password)" \
   PATRONI_CTL_USERNAME=patroni \
-  PATRONI_CTL_PASSWORD="$(</run/secrets/vars/patroni/restapi-password)"
+  PATRONI_CTL_PASSWORD="$(</run/secrets/vars/shared/patroni/restapi-password)"
 patronictl list
 ```
 
