@@ -4,6 +4,22 @@
 repo = "local"
 
 [[repos.hooks]]
+id = "ruff"
+name = "ruff check"
+entry = "ruff check --"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "ruff format"
+entry = "ruff format --"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
 id = "ty-check"
 name = "ty check"
 entry = "ty check"

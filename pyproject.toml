@@ -16,10 +16,10 @@ preview = true
 [tool.ruff.lint]
 select = [
     "ALL",
-    "multiline-docstring-summary-on-separate-line",
+    "multi-line-summary-first-line",
 ]
 ignore = [
-    "multiline-docstring-summary-on-first-line",
+    "multi-line-summary-second-line",
 ]
 
 [tool.ruff.lint.per-file-ignores]
