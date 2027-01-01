@@ -4,16 +4,17 @@ set -euo pipefail
 
 readonly machines_json="@machinesJson@"
 readonly reboot_timeout="${REBOOT_TIMEOUT:-300}"
+readonly journal_vacuum_time="${JOURNAL_VACUUM_TIME:-2d}"
 readonly ssh_opts=(
   -T
   -o BatchMode=yes
   -o ConnectTimeout=5
-  -o ServerAliveInterval=5
-  -o ServerAliveCountMax=2
+  -o ServerAliveInterval=10
+  -o ServerAliveCountMax=3
 )
 
 usage() {
-  echo "Usage: update-machines <build|update> [--reboot] [machine ...]" >&2
+  echo "Usage: update-machines <build|update|cleanup> [--reboot] [machine ...]" >&2
   exit 2
 }
 
@@ -23,6 +24,11 @@ fi
 
 if [[ ! "$reboot_timeout" =~ ^[1-9][0-9]*$ ]]; then
   echo "REBOOT_TIMEOUT must be a positive integer, got: $reboot_timeout" >&2
+  exit 2
+fi
+
+if [[ ! "$journal_vacuum_time" =~ ^[1-9][0-9]*[smhdw]$ ]]; then
+  echo "JOURNAL_VACUUM_TIME must match <number><s|m|h|d|w>, got: $journal_vacuum_time" >&2
   exit 2
 fi
 
@@ -64,7 +70,7 @@ for arg in "$@"; do
 done
 
 case "$cmd" in
-  build | update) ;;
+  build | update | cleanup) ;;
   *)
     usage
     ;;
@@ -137,15 +143,38 @@ reboot_and_wait() {
   echo "==> $machine is back up and healthy ($state)"
 }
 
-build_machines "${machines[@]}"
+cleanup_machine() {
+  local machine=$1
+  local ip=$2
 
-if [[ "$cmd" == "update" ]]; then
-  for machine in "${machines[@]}"; do
-    echo "==> Updating $machine"
-    clan machines update "$machine" --build-host localhost
-    if [[ "$reboot" -eq 1 ]]; then
+  echo "==> Cleaning up $machine ($ip)"
+  printf '%s\n' "$journal_vacuum_time" |
+    ssh "${ssh_opts[@]}" "root@$ip" \
+      'set -euo pipefail; IFS= read -r vacuum_time; journalctl --vacuum-time="$vacuum_time"; nix-collect-garbage -d; nix store optimise; df -h /'
+}
+
+case "$cmd" in
+  build)
+    build_machines "${machines[@]}"
+    ;;
+  update)
+    build_machines "${machines[@]}"
+    for machine in "${machines[@]}"; do
+      echo "==> Updating $machine"
+      clan machines update "$machine" --build-host localhost
+      if [[ "$reboot" -eq 1 ]]; then
+        ip="$(lookup_ip "$machine")"
+        reboot_and_wait "$machine" "$ip"
+      fi
+    done
+    ;;
+  cleanup)
+    for machine in "${machines[@]}"; do
       ip="$(lookup_ip "$machine")"
-      reboot_and_wait "$machine" "$ip"
-    fi
-  done
-fi
+      cleanup_machine "$machine" "$ip"
+    done
+    ;;
+  *)
+    usage
+    ;;
+esac

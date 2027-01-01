@@ -23,6 +23,13 @@ tasks:
         vars:
           ARGS: update --reboot {{.CLI_ARGS}}
 
+  cleanup:
+    desc: Vacuum journals, collect Nix garbage, and optimise Nix store sequentially
+    cmds:
+      - task: _update-machines
+        vars:
+          ARGS: cleanup {{.CLI_ARGS}}
+
   unlock:
     desc: Unlock a LUKS-encrypted host over initrd SSH
     silent: true

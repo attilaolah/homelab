@@ -61,6 +61,7 @@ Common cluster operations are exposed via `Taskfile.yaml` (`task --list`):
 - `task build` — build all Clan machines sequentially (optionally pass hosts after `--`)
 - `task update` — build and update all Clan machines sequentially
 - `task update:reboot` — build, update, reboot, and verify systemd health on each machine sequentially
+- `task cleanup` — vacuum systemd journals (past 2 days), run `nix-collect-garbage -d`, and run `nix store optimise` sequentially
 - `task unlock -- <machine>` — unlock a LUKS-encrypted host over initrd SSH
 
 Operational docs:
