@@ -36,11 +36,12 @@ Exposed via `Taskfile.yaml` (`task unlock -- <machine>`), backed by the `overlay
 
 ## Manual fallback
 
-If `task unlock` is unavailable, run from the repository's `direnv` shell:
+If `task unlock` is unavailable, first verify the initrd host key through a trusted channel and ensure it is in `~/.ssh/known_hosts` (see [Troubleshooting](#troubleshooting)).
+Then run from the repository's `direnv` shell:
 
 ```sh
 clan vars get <machine> luks/passphrase
-ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
+ssh -tt -p 2222 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 ```
 
 ## Troubleshooting
@@ -48,6 +49,18 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 - **Host never reaches port `2222`:** check that the NIC driver is listed in the machine's `boot.initrd.availableKernelModules` (see [Enrolling a host](luks_enrolling_host.md)).
 - **Host-key mismatch:** verify the host and its presented key through a trusted channel, such as its physical console.
   Never provide the LUKS passphrase to an unverified host.
-  Unlock at the console, or use the manual fallback only after confirming the fingerprint.
+  Unlock at the console, or compare the fingerprint of the repository's public key with the independently verified initrd host-key fingerprint:
+
+  ```sh
+  ssh-keygen -lf 'vars/per-machine/<machine>/initrd-ssh/ssh_host_mldsa44_ed25519_key.pub/value'
+  ```
+
+  Only if the fingerprints match, replace any stale port-2222 entry in `~/.ssh/known_hosts` with that verified key before using the manual fallback:
+
+  ```sh
+  ssh-keygen -R '[<machine-ip>]:2222' -f ~/.ssh/known_hosts
+  printf '[%s]:2222 %s\n' '<machine-ip>' "$(cat 'vars/per-machine/<machine>/initrd-ssh/ssh_host_mldsa44_ed25519_key.pub/value')" >> ~/.ssh/known_hosts
+  ```
+
   Alternatively, restore the correct pinned key in `vars/per-machine/<machine>/initrd-ssh/` and rerun `task unlock`.
   Once the host is unlocked, regenerate and redeploy the key if replacement is still needed (see [Secret rotation](../security/secret_rotation.md)).
