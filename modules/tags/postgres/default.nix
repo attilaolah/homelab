@@ -57,11 +57,11 @@ in {
     postgres = {
       share = true;
       files = {
-        "superuser-password" = {
+        superuser-password = {
           secret = true;
           deploy = true;
         };
-        "replication-password" = {
+        replication-password = {
           secret = true;
           deploy = true;
         };
@@ -75,7 +75,7 @@ in {
 
     patroni = {
       share = true;
-      files."restapi-password" = {
+      files.restapi-password = {
         secret = true;
         deploy = true;
       };
@@ -299,10 +299,10 @@ in {
           SupplementaryGroups = ["tls"];
           RestartSec = "10s";
           LoadCredential = [
-            "superuser-password:${pgVars."superuser-password".path}"
-            "replication-password:${pgVars."replication-password".path}"
-            "restapi-password:${patroniVars."restapi-password".path}"
-            "etcd-patroni-password:${etcdVars."patroni-password".path}"
+            "superuser-password:${pgVars.superuser-password.path}"
+            "replication-password:${pgVars.replication-password.path}"
+            "restapi-password:${patroniVars.restapi-password.path}"
+            "etcd-patroni-password:${etcdVars.patroni-password.path}"
           ];
         };
       };

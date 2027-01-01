@@ -31,8 +31,8 @@
     text = template ./bootstrap_auth.sh {
       inherit etcdEndpoints etcdPatroniUser patroniPrefix;
       etcdctl = lib.getExe' pkgs.etcd "etcdctl";
-      etcdRootPasswordFile = etcdVars."root-password".path;
-      etcdPatroniPasswordFile = etcdVars."patroni-password".path;
+      etcdRootPasswordFile = etcdVars.root-password.path;
+      etcdPatroniPasswordFile = etcdVars.patroni-password.path;
       caFile = caFile.path;
       tlsCert = pki.tls.crt;
       tlsKey = pki.tls.key;
@@ -58,11 +58,11 @@ in {
   clan.core.vars.generators.etcd = {
     share = true;
     files = {
-      "root-password" = {
+      root-password = {
         secret = true;
         deploy = true;
       };
-      "patroni-password" = {
+      patroni-password = {
         secret = true;
         deploy = true;
       };
