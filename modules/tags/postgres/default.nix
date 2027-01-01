@@ -1,0 +1,236 @@
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (config.networking) hostName;
+
+  machineData = import (inputs.self + /inventory/data.nix);
+  pki = import (inputs.self + /modules/lib/pki.nix);
+
+  pgPort = 5432;
+  restApiPort = 8008;
+  etcdClientPort = 2379;
+  lanSubnet = "192.168.1.0/24";
+  socketDir = "/run/postgresql";
+
+  etcdHosts = machineData.tags.etcd or [];
+  postgresHosts = machineData.tags.postgres or [];
+  nodeDomain = config.homelab.node.domain;
+  caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
+  pgVars = config.clan.core.vars.generators.postgres.files;
+
+  # Prefer iris as primary and acer as secondary on leader election.
+  failoverPriority =
+    if hostName == "iris"
+    then 100
+    else 50;
+in {
+  assertions = [
+    {
+      assertion = builtins.elem hostName (machineData.tags.acme_client or []);
+      message = "The postgres tag requires this host to also be tagged with acme_client.";
+    }
+    {
+      assertion = caFile.exists;
+      message = "The postgres tag requires the shared ${pki.cluster.ca.gen} root CA certificate to exist.";
+    }
+    {
+      assertion = etcdHosts != [];
+      message = "The postgres tag requires at least one host tagged with etcd.";
+    }
+  ];
+
+  # Shared only by postgres-tagged hosts (iris, acer); encrypted with Clan SOPS.
+  clan.core.vars.generators.postgres = {
+    share = true;
+    files = {
+      "superuser-password" = {
+        secret = true;
+        deploy = true;
+      };
+      "replication-password" = {
+        secret = true;
+        deploy = true;
+      };
+    };
+    runtimeInputs = with pkgs; [coreutils openssl];
+    script = ''
+      openssl rand -base64 32 | tr -d '\n' > "$out/superuser-password"
+      openssl rand -base64 32 | tr -d '\n' > "$out/replication-password"
+    '';
+  };
+
+  networking.firewall.extraInputRules =
+    ''
+      ip saddr ${lanSubnet} tcp dport ${toString pgPort} accept
+      tcp dport ${toString pgPort} drop
+    ''
+    + lib.concatMapStrings (machine: ''
+      ip saddr ${machineData.machines.${machine}.ip} tcp dport ${toString restApiPort} accept
+    '')
+    postgresHosts
+    + ''
+      tcp dport ${toString restApiPort} drop
+    '';
+
+  services.patroni = {
+    enable = true;
+    postgresqlPackage = pkgs.postgresql_19;
+    postgresqlPort = pgPort;
+    inherit restApiPort;
+    scope = "homelab";
+    name = hostName;
+    nodeIp = config.homelab.lan.ip4;
+    otherNodesIps = map (machine: machineData.machines.${machine}.ip) (
+      builtins.filter (machine: machine != hostName) postgresHosts
+    );
+    # Hardware watchdog is already managed by systemd on iris and acer.
+    softwareWatchdog = false;
+
+    environmentFiles = {
+      PATRONI_SUPERUSER_PASSWORD = "/run/credentials/patroni.service/superuser-password";
+      PATRONI_REPLICATION_PASSWORD = "/run/credentials/patroni.service/replication-password";
+      PATRONI_REWIND_PASSWORD = "/run/credentials/patroni.service/superuser-password";
+    };
+
+    settings = {
+      restapi = {
+        connect_address = lib.mkForce "${config.homelab.node.fqdn}:${toString restApiPort}";
+        certfile = pki.tls.crt;
+        keyfile = pki.tls.key;
+        cafile = caFile.path;
+        verify_client = "required";
+      };
+
+      ctl = {
+        insecure = false;
+        cacert = caFile.path;
+        certfile = pki.tls.crt;
+        keyfile = pki.tls.key;
+      };
+
+      etcd3 = {
+        protocol = "https";
+        hosts = map (machine: "${machine}.${nodeDomain}:${toString etcdClientPort}") etcdHosts;
+        cacert = caFile.path;
+        cert = pki.tls.crt;
+        key = pki.tls.key;
+      };
+
+      bootstrap = {
+        dcs = {
+          ttl = 30;
+          loop_wait = 10;
+          retry_timeout = 10;
+          synchronous_mode = true;
+          synchronous_mode_strict = false;
+          synchronous_node_count = 1;
+          postgresql = {
+            use_pg_rewind = true;
+            use_slots = true;
+            parameters = {
+              password_encryption = "scram-sha-256";
+              wal_level = "replica";
+              wal_log_hints = "on";
+              max_wal_senders = 5;
+              max_replication_slots = 5;
+              max_connections = 100;
+            };
+            pg_hba =
+              [
+                "local all all trust"
+                "hostnossl all all all reject"
+                "hostnossl replication all all reject"
+              ]
+              ++ map (machine: "hostssl replication replicator ${machineData.machines.${machine}.ip}/32 scram-sha-256 clientcert=verify-ca") postgresHosts
+              ++ [
+                "hostssl all all ${lanSubnet} scram-sha-256 clientcert=verify-ca"
+              ];
+          };
+        };
+
+        initdb = [
+          {encoding = "UTF8";}
+          "data-checksums"
+        ];
+      };
+
+      postgresql = {
+        connect_address = lib.mkForce "${config.homelab.node.fqdn}:${toString pgPort}";
+        use_unix_socket = true;
+        authentication = {
+          superuser = {
+            username = "postgres";
+          };
+          replication = {
+            username = "replicator";
+            sslmode = "verify-full";
+            sslrootcert = caFile.path;
+            sslcert = pki.tls.crt;
+            sslkey = pki.tls.key;
+          };
+          rewind = {
+            username = "postgres";
+            sslmode = "verify-full";
+            sslrootcert = caFile.path;
+            sslcert = pki.tls.crt;
+            sslkey = pki.tls.key;
+          };
+        };
+        parameters = {
+          unix_socket_directories = socketDir;
+          unix_socket_permissions = "0770";
+          ssl = "on";
+          ssl_min_protocol_version = "TLSv1.3";
+          ssl_ca_file = caFile.path;
+          ssl_cert_file = pki.tls.crt;
+          ssl_key_file = pki.tls.key;
+        };
+      };
+
+      watchdog.mode = "off";
+
+      tags.failover_priority = failoverPriority;
+    };
+  };
+
+  systemd = {
+    tmpfiles.rules = [
+      "d ${socketDir} 0750 ${config.services.patroni.user} ${config.services.patroni.group} - -"
+    ];
+
+    services = {
+      patroni = {
+        after = [
+          "network-online.target"
+          "issue-tls-certificate.service"
+          "etcd.service"
+          "systemd-tmpfiles-setup.service"
+        ];
+        wants = [
+          "network-online.target"
+          "etcd.service"
+        ];
+        requires = ["systemd-tmpfiles-setup.service"];
+        # Keep retrying at boot if the internal TLS certificate is not yet on disk.
+        unitConfig.StartLimitIntervalSec = 0;
+
+        serviceConfig = {
+          SupplementaryGroups = ["tls"];
+          RestartSec = "10s";
+          LoadCredential = [
+            "superuser-password:${pgVars."superuser-password".path}"
+            "replication-password:${pgVars."replication-password".path}"
+          ];
+        };
+      };
+
+      issue-tls-certificate.serviceConfig.ExecStartPost = [
+        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart patroni.service"
+      ];
+    };
+  };
+}
