@@ -6,6 +6,7 @@
 /.direnv
 /.env.local
 /.scannerwork
+/.task
 /age.key
 /coverage.xml
 /etcd

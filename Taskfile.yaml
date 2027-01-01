@@ -1,0 +1,18 @@
+---
+version: 3
+
+tasks:
+  build:
+    desc: Build all Clan machines sequentially
+    cmds:
+      - '"${UPDATE_MACHINES:?Run inside direnv shell (run direnv reload if flake.nix changed)}" build {{.CLI_ARGS}}'
+
+  update:
+    desc: Build and update all Clan machines sequentially
+    cmds:
+      - '"${UPDATE_MACHINES:?Run inside direnv shell (run direnv reload if flake.nix changed)}" update {{.CLI_ARGS}}'
+
+  update:reboot:
+    desc: Build, update, reboot, and verify all Clan machines sequentially
+    cmds:
+      - '"${UPDATE_MACHINES:?Run inside direnv shell (run direnv reload if flake.nix changed)}" update --reboot {{.CLI_ARGS}}'

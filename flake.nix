@@ -34,6 +34,7 @@
       (import ./overlays/tang_seal {inherit clan-core machineData;})
       (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
+      (import ./overlays/update_machines {inherit clan-core machineData;})
     ];
 
     forAllSystems = nixpkgs.lib.genAttrs [
@@ -71,6 +72,7 @@
           inherit
             (pkgs)
             unlock-host
+            update-machines
             ;
         }
         // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -103,13 +105,17 @@
         };
 
         default = pkgs.mkShell {
-          env.SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+          env = {
+            SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+            UPDATE_MACHINES = nixpkgs.lib.getExe pkgs.update-machines;
+          };
 
           packages =
             [clan-core.packages.${system}.clan-cli]
             ++ ciPackages
             ++ (with pkgs; [
               gnupg_25_experimental
+              go-task
               prek
 
               # 1st party (overlays)
