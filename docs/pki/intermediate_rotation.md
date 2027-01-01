@@ -2,6 +2,8 @@
 
 Related: [PKI overview](overview.md), [ACME servers](acme_servers.md), [Root CA](root_ca.md), [Index](../index.md).
 
+## Procedure
+
 Intermediate CAs live for 1 year (`365d`).
 Rotate one ACME server at a time while the other continues serving renewals:
 
@@ -29,4 +31,6 @@ Rotate one ACME server at a time while the other continues serving renewals:
    clan machines update <host> --build-host localhost
    ```
 
-5. Verify the endpoint responds on `<host>.node.dorn.haus:9000`, then repeat steps 1–4 for the second ACME host.
+## Verification
+
+Verify the endpoint responds on `<host>.node.dorn.haus:9000`, then repeat the procedure for the second ACME host.

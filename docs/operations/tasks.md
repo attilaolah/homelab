@@ -22,6 +22,8 @@ Pass machine names after `--` to limit a task to specific hosts, for example `ta
 `task ping` checks every selected host even if one fails, and exits nonzero if any host is unreachable.
 On Linux the task supplies `ping`; on macOS it uses the system `ping`.
 Selected hosts are checked in the order given, and all names are validated before any probe is sent.
+Test update, reboot, and cleanup on a single host before running them across the fleet.
+Cleanup deletes older Nix generations, removing those rollback options.
 
 ## Host order
 
@@ -39,6 +41,7 @@ Builds run sequentially because Clan sometimes has locking issues with parallel 
 `task update:reboot` records the host's `boot_id`, runs `systemctl reboot`, then polls over SSH until the `boot_id` changes and `systemd` is running.
 Waiting for the new `boot_id` ensures the check does not pass against the initrd's network stack.
 It then runs `systemctl is-system-running --wait` and prints `systemctl --failed` if the system is degraded.
+The boot and health checks share the `REBOOT_TIMEOUT` deadline.
 
 ## Environment variables
 

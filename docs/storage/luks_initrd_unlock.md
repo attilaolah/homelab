@@ -46,4 +46,8 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
 ## Troubleshooting
 
 - **Host never reaches port `2222`:** check that the NIC driver is listed in the machine's `boot.initrd.availableKernelModules` (see [Enrolling a host](luks_enrolling_host.md)).
-- **Host-key mismatch:** the pinned key lives in `vars/per-machine/<machine>/initrd-ssh/`; regenerate and redeploy it together (see [Secret rotation](../security/secret_rotation.md)).
+- **Host-key mismatch:** verify the host and its presented key through a trusted channel, such as its physical console.
+  Never provide the LUKS passphrase to an unverified host.
+  Unlock at the console, or use the manual fallback only after confirming the fingerprint.
+  Alternatively, restore the correct pinned key in `vars/per-machine/<machine>/initrd-ssh/` and rerun `task unlock`.
+  Once the host is unlocked, regenerate and redeploy the key if replacement is still needed (see [Secret rotation](../security/secret_rotation.md)).

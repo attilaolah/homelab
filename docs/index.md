@@ -1,6 +1,10 @@
 # Documentation index
 
-Every page in `docs/` is listed here; add new pages to this index (pytest checks links, anchors, and coverage).
+Related: [README](../README.md).
+
+Every page in `docs/` is listed here; add new pages to this index and review coverage manually.
+The lychee prek hook checks recognized local links and anchors, but does not check external links offline or report undefined references.
+Reference definitions are scoped to each Markdown file.
 Each page starts with a `Related:` line linking neighbouring pages.
 
 ## Architecture

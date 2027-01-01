@@ -104,7 +104,7 @@ build_machines() {
 reboot_and_wait() {
   local machine=$1
   local ip=$2
-  local old_boot_id new_boot_id deadline rc state
+  local old_boot_id new_boot_id deadline remaining rc state
 
   old_boot_id="$(ssh "${ssh_opts[@]}" "root@$ip" cat /proc/sys/kernel/random/boot_id)"
   if [[ -z "$old_boot_id" ]]; then
@@ -123,21 +123,39 @@ reboot_and_wait() {
   echo "==> Waiting for $machine ($ip) to boot on port 22..."
   deadline=$((SECONDS + reboot_timeout))
   while true; do
-    if new_boot_id="$(ssh "${ssh_opts[@]}" "root@$ip" 'test -d /run/systemd/system && cat /proc/sys/kernel/random/boot_id' 2>/dev/null)" \
-      && [[ -n "$new_boot_id" && "$new_boot_id" != "$old_boot_id" ]]; then
-      break
-    fi
-    if ((SECONDS >= deadline)); then
+    remaining=$((deadline - SECONDS))
+    if ((remaining <= 0)); then
       echo "Timed out after ${reboot_timeout}s waiting for $machine ($ip) to reboot" >&2
       exit 1
     fi
-    sleep 5
+    if new_boot_id="$(timeout "$remaining" ssh "${ssh_opts[@]}" "root@$ip" 'test -d /run/systemd/system && cat /proc/sys/kernel/random/boot_id' 2>/dev/null)" \
+      && [[ -n "$new_boot_id" && "$new_boot_id" != "$old_boot_id" ]]; then
+      break
+    fi
+    remaining=$((deadline - SECONDS))
+    if ((remaining > 0)); then
+      sleep "$((remaining < 5 ? remaining : 5))"
+    fi
   done
 
   echo "==> Verifying systemd health on $machine ($ip)..."
-  if ! state="$(ssh "${ssh_opts[@]}" "root@$ip" 'systemctl is-system-running --wait' 2>&1)"; then
+  remaining=$((deadline - SECONDS))
+  if ((remaining <= 0)); then
+    echo "Timed out after ${reboot_timeout}s waiting for $machine ($ip) to become healthy" >&2
+    exit 1
+  fi
+  rc=0
+  state="$(timeout "$remaining" ssh "${ssh_opts[@]}" "root@$ip" 'systemctl is-system-running --wait' 2>&1)" || rc=$?
+  if [[ $rc -eq 124 ]] || ((SECONDS >= deadline)); then
+    echo "Timed out after ${reboot_timeout}s waiting for $machine ($ip) to become healthy" >&2
+    exit 1
+  fi
+  if [[ $rc -ne 0 ]]; then
     echo "Systemd unhealthy on $machine after reboot (state: $state):" >&2
-    ssh "${ssh_opts[@]}" "root@$ip" 'systemctl --failed --no-pager' >&2 || true
+    remaining=$((deadline - SECONDS))
+    if ((remaining > 0)); then
+      timeout "$remaining" ssh "${ssh_opts[@]}" "root@$ip" 'systemctl --failed --no-pager' >&2 || true
+    fi
     exit 1
   fi
   echo "==> $machine is back up and healthy ($state)"

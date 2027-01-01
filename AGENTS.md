@@ -9,7 +9,9 @@
   Wrap shell expressions in `clan ssh <host> -c bash -c '…'`, or use direct `ssh` against the inventory IP when exit codes or piped stdin matter.
 - Write Markdown prose with one sentence per line (no line length limit) for easier searching and review, and keep Markdown tables compact (`<!-- prettier-ignore -->` above tables).
 - Documentation is a wiki under `docs/`: one topic per page (ideally under about 100 lines), a `Related:` line of links under the title, consistent headings (`## Procedure`, `## Verification`, `## Troubleshooting`), and relative links between pages.
-  List every new page in `docs/index.md`; `tests/test_docs.py` (pytest) rejects broken links, missing anchors, and unlisted pages.
+  List every new page in `docs/index.md`; review index coverage manually.
+  The lychee prek hook checks recognized local links and anchors in the wiki, README, and this file; it does not check external links offline.
+  Reference definitions are scoped to each Markdown file, and undefined references are not reported.
 
 ## Formatting and checks
 

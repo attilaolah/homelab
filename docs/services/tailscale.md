@@ -2,6 +2,8 @@
 
 Related: [Secret rotation](../security/secret_rotation.md), [Index](../index.md).
 
+## Procedure
+
 All inventory machines join Tailscale using an auth key that assigns `tag:locker`.
 Before deploying, configure `tag:locker` and its tag owners in the tailnet policy, then create a **reusable**, non-ephemeral auth key tagged with `tag:locker` in the Tailscale admin console.
 The key must be authorized to assign the tag.
@@ -21,6 +23,8 @@ To replace it, run `clan vars generate iris --generator tailscale --regenerate`,
 
 The NixOS autoconnect service uses the tagged key when authentication is required.
 The key assigns `tag:locker` at authentication; restarting an already authenticated node does not reassign its tags.
+
+## Troubleshooting
 
 Autoconnect exits after Tailscale reaches `Running`, so it does not monitor for later authentication failures.
 If a host enters `NeedsLogin` while `tailscaled` is running, access it by another route and ensure its deployed key is still valid (replace and deploy it as above if necessary).

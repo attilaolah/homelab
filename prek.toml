@@ -120,6 +120,15 @@ files = '\.md$'
 exclude = '^(sops/|machines/[^/]+/facter\.json$)'
 stages = ["pre-commit"]
 
+[[repos.hooks]]
+id = "lychee"
+name = "check local Markdown links and anchors"
+entry = "lychee --offline --include-fragments --no-ignore --no-progress -- README.md AGENTS.md 'docs/**/*.md'"
+language = "system"
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]
+
 [[repos]]
 repo = "builtin"
 

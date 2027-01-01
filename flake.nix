@@ -98,6 +98,7 @@
             alejandra
             go-task
             jq
+            lychee
             markdownlint-cli2
             prek
             prettier
