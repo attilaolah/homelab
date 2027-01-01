@@ -2,6 +2,11 @@
 version: 3
 
 tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
   build:
     desc: Build all Clan machines sequentially
     cmds:
