@@ -10,7 +10,7 @@ Each page starts with a `Related:` line linking neighbouring pages.
 
 ## Operations
 
-- [Tasks](operations/tasks.md): `task build`, `update`, `update:reboot`, `cleanup`, `unlock`.
+- [Tasks](operations/tasks.md): `task build`, `update`, `update:reboot`, `cleanup`, `ping`, `unlock`.
 - [Rollout conventions](operations/rollout_conventions.md): deploy order, bootstrap tags, `clan ssh` quirks.
 - [Hostnames and adding a host](operations/hostnames.md): naming list and new-host checklist.
 

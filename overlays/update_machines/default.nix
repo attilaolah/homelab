@@ -27,7 +27,8 @@ in {
         gitMinimal
         jq
         openssh
-      ]);
+      ])
+      ++ final.lib.optionals final.stdenv.hostPlatform.isLinux [final.iputils];
     text = template ./update.sh {
       machinesJson = "${machinesJson}";
       orderedMachinesEscaped = final.lib.escapeShellArgs orderedMachines;

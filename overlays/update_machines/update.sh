@@ -14,7 +14,7 @@ readonly ssh_opts=(
 )
 
 usage() {
-  echo "Usage: update-machines <build|update|cleanup> [--reboot] [machine ...]" >&2
+  echo "Usage: update-machines <build|update|cleanup|ping> [--reboot] [machine ...]" >&2
   exit 2
 }
 
@@ -70,7 +70,7 @@ for arg in "$@"; do
 done
 
 case "$cmd" in
-  build | update | cleanup) ;;
+  build | update | cleanup | ping) ;;
   *)
     usage
     ;;
@@ -173,6 +173,24 @@ case "$cmd" in
       ip="$(lookup_ip "$machine")"
       cleanup_machine "$machine" "$ip"
     done
+    ;;
+  ping)
+    failed=0
+    declare -A pinged=()
+    for machine in "${machines[@]}"; do
+      if [[ -v "pinged[$machine]" ]]; then
+        continue
+      fi
+      pinged["$machine"]=1
+      ip="$(lookup_ip "$machine")"
+      if ping -c 1 "$ip" >/dev/null 2>&1; then
+        echo "==> $machine ($ip) is reachable"
+      else
+        echo "==> $machine ($ip) is unreachable" >&2
+        failed=1
+      fi
+    done
+    exit "$failed"
     ;;
   *)
     usage

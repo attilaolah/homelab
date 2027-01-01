@@ -15,9 +15,13 @@ Tasks are thin wrappers: the logic lives in Nix-built scripts under `overlays/up
 | `task update` | Build all machines, then `clan machines update <host> --build-host localhost` one at a time, stopping at the first failure |
 | `task update:reboot` | Like `task update`, but reboot each host after its update and wait until it is healthy before continuing |
 | `task cleanup` | On each host: `journalctl --vacuum-time`, `nix-collect-garbage -d`, `nix store optimise` |
+| `task ping` | Send one ICMP echo request to each host's inventory IP and report reachability |
 | `task unlock -- <machine>` | Unlock a LUKS-encrypted host over initrd SSH (see [Initrd unlock](../storage/luks_initrd_unlock.md)) |
 
 Pass machine names after `--` to limit a task to specific hosts, for example `task update:reboot -- acer hoya`.
+`task ping` checks every selected host even if one fails, and exits nonzero if any host is unreachable.
+On Linux the task supplies `ping`; on macOS it uses the system `ping`.
+Selected hosts are checked in the order given, and all names are validated before any probe is sent.
 
 ## Host order
 
