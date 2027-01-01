@@ -99,7 +99,9 @@ in {
                 {
                   type = "ACME";
                   name = "internal";
-                  forceCN = true;
+                  # Omit CN so step-ca issues RFC 5280 SAN-only certificates
+                  # (empty Subject + critical SAN).
+                  forceCN = false;
                   requireEAB = true;
                   claims = {
                     defaultTLSCertDuration = "192h";
