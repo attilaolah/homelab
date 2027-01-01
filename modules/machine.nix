@@ -40,7 +40,7 @@ in {
       # Seed Trousers's SRK persistent storage mapping if wiped (e.g. after OS reinstall),
       # preserving TPM ownership taken with --srk-well-known (TPM_AUTH_ALWAYS).
       trousersSystemData = pkgs.runCommand "trousers-system.data.auth" {} ''
-        ${pkgs.gnutar}/bin/tar -xOzf ${pkgs.trousers.src} \
+        ${lib.getExe pkgs.gnutar} -xOzf ${pkgs.trousers.src} \
           trousers-${pkgs.trousers.version}/dist/system.data.auth > "$out"
       '';
     in {
@@ -70,7 +70,7 @@ in {
 
       systemd.services.tcsd.preStart = ''
         if [ ! -s /var/lib/tpm/system.data ]; then
-          ${pkgs.coreutils}/bin/install -m 0600 ${trousersSystemData} /var/lib/tpm/system.data
+          ${lib.getExe' pkgs.coreutils "install"} -m 0600 ${trousersSystemData} /var/lib/tpm/system.data
         fi
       '';
     }))

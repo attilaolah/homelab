@@ -150,7 +150,7 @@ in {
             config.services.pocket-id.group
           ];
           ExecStart = "${lib.getExe pkgs.stunnel} ${stunnelConf}";
-          ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
+          ExecReload = "${lib.getExe' pkgs.coreutils "kill"} -HUP $MAINPID";
           Restart = "on-failure";
           RestartSec = "10s";
 
@@ -186,7 +186,7 @@ in {
       };
 
       issue-tls-certificate.serviceConfig.ExecStartPost = [
-        "${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart pocket-id-tls.service"
+        "${lib.getExe' pkgs.systemd "systemctl"} --no-block try-reload-or-restart pocket-id-tls.service"
       ];
     };
   };
