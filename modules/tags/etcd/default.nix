@@ -59,7 +59,7 @@ in {
     initialAdvertisePeerUrls = ["https://${config.homelab.node.fqdn}:${toString peerPort}"];
     initialCluster = map (machine: "${machine}=https://${machine}.${nodeDomain}:${toString peerPort}") etcdHosts;
     initialClusterState = "new";
-    initialClusterToken = "homelab-etcd";
+    initialClusterToken = "locker-etcd";
 
     certFile = pki.tls.crt;
     keyFile = pki.tls.key;
@@ -96,7 +96,6 @@ in {
   };
 
   environment.sessionVariables = {
-    ETCDCTL_API = "3";
     ETCDCTL_ENDPOINTS = lib.concatMapStringsSep "," (machine: "https://${machine}.${nodeDomain}:${toString clientPort}") etcdHosts;
     ETCDCTL_CACERT = caFile.path;
     ETCDCTL_CERT = pki.tls.crt;

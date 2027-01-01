@@ -81,7 +81,7 @@ in {
     postgresqlPackage = pkgs.postgresql_19;
     postgresqlPort = pgPort;
     inherit restApiPort;
-    scope = "homelab";
+    scope = "locker";
     name = hostName;
     nodeIp = config.homelab.lan.ip4;
     otherNodesIps = map (machine: machineData.machines.${machine}.ip) (

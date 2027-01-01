@@ -57,13 +57,13 @@
    ```
 
 2. Commit the generated encrypted variables under `vars/shared/postgres/`.
-3. Deploy `hoya`, `iris`, and `acer`. Deploy `hoya` and `iris` first so etcd
-   reaches quorum (`2/3`) and `iris` bootstraps as the initial primary, then
-   deploy `acer` to complete the 3-node etcd quorum and join as synchronous
-   standby:
+3. Deploy `hoya` and `iris` first, wait until `iris` initializes as the `locker`
+   primary (`clan ssh iris -c bash -lc 'patronictl list'`), then deploy `acer`
+   to complete the 3-node etcd quorum and join as synchronous standby:
 
    ```sh
    clan machines update hoya iris --build-host localhost
+   clan ssh iris -c bash -lc 'patronictl list'
    clan machines update acer --build-host localhost
    ```
 
