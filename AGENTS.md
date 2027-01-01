@@ -1,6 +1,6 @@
 # Agent Guidance
 
-- Every shell snippet longer than four lines must live in a separate `.sh` file.
+- Every shell snippet longer than four lines in code (not documentation) must live in a separate `.sh` file.
 - Use `nix` in documentation, but prefer `rom` over `nix` in interactive sessions.
 - Always run commands via `direnv exec . …` (prefer `direnv` over `nix develop` so local-only environment variables from
   `.envrc` and `.env.local` are picked up). After modifying `.envrc` or `flake.nix`, reload the environment
