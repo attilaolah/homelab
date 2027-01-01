@@ -231,9 +231,15 @@ in {
 
   # Give Patroni its own softdog device node so it never contends with
   # systemd's hardware watchdog (/dev/watchdog0).
-  services.udev.extraRules = ''
-    ACTION=="add|change", SUBSYSTEM=="watchdog", ATTR{identity}=="Software Watchdog", OWNER="${config.services.patroni.user}", GROUP="${config.services.patroni.group}", MODE="0600", SYMLINK+="watchdog_patroni"
-  '';
+  services.udev.extraRules = lib.concatStringsSep ", " [
+    ''ACTION=="add|change"''
+    ''SUBSYSTEM=="watchdog"''
+    ''ATTR{identity}=="Software Watchdog"''
+    ''OWNER="${config.services.patroni.user}"''
+    ''GROUP="${config.services.patroni.group}"''
+    ''MODE="0600"''
+    ''SYMLINK+="watchdog_patroni"''
+  ];
 
   systemd = {
     tmpfiles.rules = [
