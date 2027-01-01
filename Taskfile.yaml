@@ -5,25 +5,33 @@ tasks:
   build:
     desc: Build all Clan machines sequentially
     cmds:
-      - task: _run
+      - task: _update-machines
         vars:
           ARGS: build {{.CLI_ARGS}}
 
   update:
     desc: Build and update all Clan machines sequentially
     cmds:
-      - task: _run
+      - task: _update-machines
         vars:
           ARGS: update {{.CLI_ARGS}}
 
   update:reboot:
     desc: Build, update, reboot, and verify all Clan machines sequentially
     cmds:
-      - task: _run
+      - task: _update-machines
         vars:
           ARGS: update --reboot {{.CLI_ARGS}}
 
-  _run:
+  unlock:
+    desc: Unlock a LUKS-encrypted host over initrd SSH
+    silent: true
+    requires:
+      vars: [UNLOCK_HOST]
+    cmds:
+      - '"$UNLOCK_HOST" {{.CLI_ARGS}}'
+
+  _update-machines:
     internal: true
     silent: true
     requires:

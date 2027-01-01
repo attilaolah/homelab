@@ -60,6 +60,13 @@ All commands in this repository's documentation must be run from inside the `dir
 `direnv` configured, entering the repository executes `.envrc`, which activates the Nix flake development shell
 (`use flake`) and loads local environment configuration. After modifying `.envrc` or `flake.nix`, run `direnv reload`.
 
+Common cluster operations are exposed via `Taskfile.yaml` (`task --list`):
+
+- `task build` — build all Clan machines sequentially (optionally pass hosts after `--`)
+- `task update` — build and update all Clan machines sequentially
+- `task update:reboot` — build, update, reboot, and verify systemd health on each machine sequentially
+- `task unlock -- <machine>` — unlock a LUKS-encrypted host over initrd SSH
+
 Operational docs:
 
 - [Caddy HTTPS and credential provisioning](docs/caddy.md)

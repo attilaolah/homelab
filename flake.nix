@@ -107,6 +107,7 @@
         default = pkgs.mkShell {
           env = {
             SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+            UNLOCK_HOST = nixpkgs.lib.getExe pkgs.unlock-host;
             UPDATE_MACHINES = nixpkgs.lib.getExe pkgs.update-machines;
           };
 
@@ -117,11 +118,9 @@
               gnupg_25_experimental
               go-task
               prek
-
-              # 1st party (overlays)
-              unlock-host
             ])
             ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
+              # 1st party (overlays)
               acme-provision
               boot-ram-installer
               clevis-bind

@@ -63,7 +63,7 @@ need rotation):
   - Regenerated all 10 `initrd-ssh/ssh_host_mldsa44_ed25519_key` keypairs with
     `clan vars generate <host> --generator initrd-ssh --regenerate` and deployed
     sequentially with `clan machines update <host> --build-host localhost`
-    (`unlock-host` automatically pins the regenerated `.pub` files).
+    (`task unlock` automatically pins the regenerated `.pub` files).
 
 - [x] **7. HA Tang keys and Clevis bindings (`tang-keys`, `tang/{key.sealed,keys.jwe}`,
       and LUKS Clevis slots)**

@@ -13,8 +13,8 @@ adding the next:
    unencrypted). Boot into systemd stage-1 with the host's wired NIC driver,
    DHCPv4 networking, and an initrd OpenSSH server on port `2222` (with
    `DisableForwarding yes`, leaving interactive shell access available for
-   remote stage-1 debugging). Unlock remotely using a local
-   `unlock-host <machine>` helper (which runs
+   remote stage-1 debugging). Unlock remotely using
+   `task unlock -- <machine>` (which runs
    `systemd-tty-ask-password-agent --watch` over SSH) or manual `ssh -p 2222`
    backed by a non-deployed Clan passphrase secret.
 2. **Host-by-host cluster rollout.** Convert the remaining hosts one at a time,
@@ -27,7 +27,7 @@ adding the next:
    `modules/tags/luks.nix`, and bind each host's LUKS2 root volume to the VIP
    via `clevis-bind <machine>` (starting with `acer`). Single-node reboots then
    unlock unattended while full-cluster cold boots still require operator
-   fallback unlock via `unlock-host`.
+   fallback unlock via `task unlock -- <machine>`.
 4. **Future hardening (optional).** If needed later, replace the single shared
    VIP pin with a Clevis SSS threshold pin across multiple independent Tang
    servers. The legacy double-encryption and PKI components (TPM 1.2 PKI,
@@ -83,7 +83,7 @@ machine in the cluster:
   - The public key uses `secret = false`, `deploy = false`, so it is committed
     under
     `vars/per-machine/<machine>/initrd-ssh/ssh_host_mldsa44_ed25519_key.pub/value`
-    and used by `unlock-host` to pin the exact initrd host key without TOFU or
+    and used by `task unlock` to pin the exact initrd host key without TOFU or
     port-22 key collisions.
 
 ### Initrd networking and SSH
@@ -115,10 +115,10 @@ machine in the cluster:
 - Per-machine NIC kernel modules live in each machine's `configuration.nix` via
   `boot.initrd.availableKernelModules` to keep initrds minimal.
 
-### Local unlock helper (`unlock-host`)
+### Local unlock helper (`task unlock`)
 
-Exposed as a package and included in `devShells.default` via
-`overlays/unlock_host/`:
+Exposed via `Taskfile.yaml` (`task unlock -- <machine>`), backed by the
+`overlays/unlock_host/` Nix package (`UNLOCK_HOST` in `devShells.default`):
 
 1. Resolves `<machine>` to its LAN IPv4 address from `inventory/data.nix`.
 2. Loads the machine's initrd SSH public host key from
@@ -132,7 +132,7 @@ Exposed as a package and included in `devShells.default` via
    waits for the `systemd-tty-ask-password-agent` prompt, sends the passphrase,
    and waits for the initrd SSH session to close as stage-1 switches root.
 
-Manual fallback if `unlock-host` is unavailable (run from the repository's
+Manual fallback if `task unlock` is unavailable (run from the repository's
 `direnv` shell):
 
 ```sh
@@ -151,7 +151,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
   disk theft or hardware disposal, which is strictly stronger than an
   unencrypted root partition.
 - **Emergency-fallback role of SSH unlock:** With Clevis/Tang handling normal
-  unattended reboots, remote SSH unlock via `unlock-host` is meant strictly as
+  unattended reboots, remote SSH unlock via `task unlock` is meant strictly as
   an emergency fallback—used only when the operator can physically verify
   on-site that the machine and its enclosure have not been tampered with.
 - **RAM installer enrollment (`boot-ram-installer`):** `boot-ram-installer` is
@@ -219,7 +219,7 @@ ssh -tt -p 2222 root@<machine-ip> /bin/systemd-tty-ask-password-agent --watch
      ```
 5. **Unlock and verify:**
    - After reboot, `acer` stops in initrd listening on `192.168.1.122:2222`.
-   - Run `unlock-host acer` and confirm it unlocks and boots into stage-2.
+   - Run `task unlock -- acer` and confirm it unlocks and boots into stage-2.
    - Verify over `clan ssh acer`:
      - `lsblk -f` and `cryptsetup status cryptroot` confirm LUKS2 root with
        `allow_discards`.
@@ -264,14 +264,14 @@ can be updated and enrolled one at a time without breaking SSH unlock.
    clan ssh acer -c systemctl reboot
    ```
 
-   Confirm `acer` boots straight into stage-2 without requiring `unlock-host`,
+   Confirm `acer` boots straight into stage-2 without requiring `task unlock`,
    and verify `clevis luks list -d /dev/disk/by-partlabel/disk-main-b20103bb68db4c76b5ff9f863246ac40-root`
    shows the `tang '{"url":"http://192.168.1.54:7654"}'` binding.
 
 4. **Verify fallback unlock (optional / recommended on first host):**
 
    Temporarily stop `tangd.socket` on the active Tang nodes (or test during a
-   Tang outage), reboot `acer`, and confirm `unlock-host acer` still unlocks
+   Tang outage), reboot `acer`, and confirm `task unlock -- acer` still unlocks
    stage-1 cleanly over SSH port `2222`.
 
 5. **Roll out to the remaining hosts:**
