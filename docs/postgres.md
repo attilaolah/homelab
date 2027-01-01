@@ -14,12 +14,12 @@
     verified against the cold ML-DSA-65 root CA (`tls-ca`). Peer certificates
     are additionally pinned to `{acer,hoya,iris}.node.dorn.haus`.
   - **etcd RBAC:** client access (`:2379`) additionally enforces etcd v3
-    authentication (`etcdctl auth enable`). The `root` user is wrapped into
-    `etcdctl` for local `root` shells via `/run/secrets/vars/etcd/root-password`
-    (`0400 root:root`), while Patroni authenticates as user `patroni` with
-    `readwrite` permission restricted to the `/service/locker/` prefix (loaded
-    via `LoadCredential`). Unprivileged processes in group `tls` cannot read or
-    write etcd keys even though they can read `/run/pki/tls/tls.key`.
+    authentication (`etcdctl auth enable`). Administrative access uses the
+    `root` user (`/run/secrets/vars/etcd/root-password`, `0400 root:root`),
+    while Patroni authenticates as user `patroni` with `readwrite` permission
+    restricted to the `/service/locker/` prefix (loaded via `LoadCredential`).
+    Unprivileged processes in group `tls` cannot read or write etcd keys even
+    though they can read `/run/pki/tls/tls.key`.
   - Firewall rules restrict `:2380` to `etcd` peers and `:2379` to `etcd` and
     `postgres` hosts.
   - Tuned for eMMC / small SSD longevity (`AUTO_COMPACTION_RETENTION=1`,
@@ -46,12 +46,10 @@
     instance directly via `psql -U postgres` without exposing passwordless
     access to unprivileged local users.
   - **Patroni REST API (`:8008`):** enforces both mTLS (`verify_client:
-required`) and HTTP Basic authentication (`patroni/restapi-password`, loaded
-    via `LoadCredential`), and is firewalled to `iris` and `acer` only. A
-    `patronictl` wrapper reads the REST API password from
-    `/run/secrets/vars/patroni/restapi-password` (`0400 root:root`) for `root`,
-    preventing unprivileged workloads in group `tls` from authenticating to
-    admin endpoints.
+required`) and HTTP Basic authentication (`patroni/restapi-password`,
+    `0400 root:root`, loaded into `patroni.service` via `LoadCredential`), and
+    is firewalled to `iris` and `acer` only, preventing unprivileged workloads
+    in group `tls` from authenticating to admin endpoints.
   - **Secrets:** `postgres/superuser-password`, `postgres/replication-password`,
     and `patroni/restapi-password` are stored as shared Clan SOPS secrets
     deployed only to `iris` and `acer`, while `etcd/root-password` and
@@ -95,17 +93,30 @@ required`) and HTTP Basic authentication (`patroni/restapi-password`, loaded
 
 ## Verification
 
-Check etcd quorum health and RBAC status (from `iris`, `acer`, or `hoya`):
+Open a root shell on `iris` (or `acer` / `hoya`) and export the `root` etcd
+credentials to check etcd quorum health and RBAC status:
 
 ```sh
-clan ssh iris -c bash -lc 'etcdctl endpoint health --cluster && etcdctl auth status'
+clan ssh iris
 ```
 
-Check Patroni cluster state (expected: `iris` as `Leader`, `acer` as
-`Sync Standby` with `streaming` state):
+```sh
+export ETCDCTL_USER="root:$(</run/secrets/vars/etcd/root-password)"
+etcdctl endpoint health --cluster
+etcdctl auth status
+```
+
+Export the Patroni etcd and REST API credentials in a root shell on `iris` (or
+`acer`) to inspect Patroni cluster state (expected: `iris` as `Leader`, `acer`
+as `Sync Standby` with `streaming` state):
 
 ```sh
-clan ssh iris -c bash -lc 'patronictl list'
+export PATRONI_ETCD3_PROTOCOL=https \
+  PATRONI_ETCD3_USERNAME=patroni \
+  PATRONI_ETCD3_PASSWORD="$(</run/secrets/vars/etcd/patroni-password)" \
+  PATRONI_CTL_USERNAME=patroni \
+  PATRONI_CTL_PASSWORD="$(</run/secrets/vars/patroni/restapi-password)"
+patronictl list
 ```
 
 Drop into PostgreSQL as `root` over the local Unix socket:
@@ -131,15 +142,16 @@ require separate `root`-only / `LoadCredential`-protected passwords.
 
 ## Planned switchover
 
-Before maintenance on `iris` (while `iris` is leader), move leadership to
-`acer`:
+In a root shell on `iris` with the Patroni environment variables from
+[Verification](#verification) exported, move leadership to `acer` before
+maintenance on `iris`:
 
 ```sh
-clan ssh iris -c bash -lc 'patronictl switchover --candidate acer --force'
+patronictl switchover --candidate acer --force
 ```
 
 To move leadership back to `iris` after a failover or maintenance:
 
 ```sh
-clan ssh iris -c bash -lc 'patronictl switchover --candidate iris --force'
+patronictl switchover --candidate iris --force
 ```

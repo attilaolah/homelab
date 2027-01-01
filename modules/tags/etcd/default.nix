@@ -23,16 +23,6 @@
   etcdVars = config.clan.core.vars.generators.etcd.files;
   etcdEndpoints = lib.concatMapStringsSep "," (machine: "https://${machine}.${nodeDomain}:${toString clientPort}") etcdHosts;
 
-  # Wrapper that supplies root's etcd RBAC credentials to etcdctl without
-  # exposing them to unprivileged users in group `tls`.
-  etcdctlWrapper = pkgs.writeShellApplication {
-    name = "etcdctl";
-    text = template ./etcdctl.sh {
-      etcdRootPasswordFile = etcdVars."root-password".path;
-      etcdBin = "${pkgs.etcd}/bin";
-    };
-  };
-
   # Idempotent helper to configure etcd RBAC (root + scoped patroni role) and
   # enable authentication.
   etcdBootstrapAuth = pkgs.writeShellApplication {
@@ -149,7 +139,6 @@ in {
 
   environment = {
     systemPackages = [
-      (lib.hiPrio etcdctlWrapper)
       etcdBootstrapAuth
     ];
 

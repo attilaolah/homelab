@@ -9,7 +9,6 @@
 
   machineData = import (inputs.self + /inventory/data.nix);
   pki = import (inputs.self + /modules/lib/pki.nix);
-  template = import (inputs.self + /modules/lib/template.nix);
 
   pgPort = 5432;
   restApiPort = 8008;
@@ -27,19 +26,6 @@
   pgVars = config.clan.core.vars.generators.postgres.files;
   patroniVars = config.clan.core.vars.generators.patroni.files;
   etcdVars = config.clan.core.vars.generators.etcd.files;
-
-  # Wrapper that supplies the root-only Patroni REST API and etcd RBAC
-  # credentials to patronictl without exposing them to unprivileged users in
-  # group `tls`.
-  patronictlWrapper = pkgs.writeShellApplication {
-    name = "patronictl";
-    text = template ./patronictl.sh {
-      inherit restApiUser etcdPatroniUser;
-      restApiPasswordFile = patroniVars."restapi-password".path;
-      etcdPatroniPasswordFile = etcdVars."patroni-password".path;
-      patroniBin = "${pkgs.patroni}/bin";
-    };
-  };
 
   # Prefer iris as primary and acer as secondary on leader election.
   failoverPriority =
@@ -248,10 +234,6 @@ in {
   services.udev.extraRules = ''
     ACTION=="add|change", SUBSYSTEM=="watchdog", ATTR{identity}=="Software Watchdog", OWNER="${config.services.patroni.user}", GROUP="${config.services.patroni.group}", MODE="0600", SYMLINK+="watchdog_patroni"
   '';
-
-  environment.systemPackages = [
-    (lib.hiPrio patronictlWrapper)
-  ];
 
   systemd = {
     tmpfiles.rules = [
