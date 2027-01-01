@@ -5,20 +5,17 @@ Related: [Initrd unlock](luks_initrd_unlock.md), [Enrolling a host](luks_enrolli
 All cluster hosts use LUKS2 full-disk encryption on the root partition.
 This page covers the goals, disk layout, secrets and threat model; the operational steps live in the linked pages.
 
-## Goals and phases
+## Architecture and history
 
-The transition is broken into four phases so each piece can be verified before adding the next:
+The initial 10 hosts were migrated to LUKS2 in PR #716 (see [Enrolling a host](luks_enrolling_host.md)).
+Their systemd stage-1 initrd provides wired DHCP networking and an OpenSSH server on port `2222` for remote unlock using a non-deployed Clan passphrase secret (see [Initrd unlock](luks_initrd_unlock.md)).
 
-1. **LUKS2 + initrd SSH unlock (`acer` first).** Re-partition a single host with Disko so its root partition is LUKS2-encrypted (leaving the FAT32 ESP `/boot` unencrypted).
-   Boot into systemd stage-1 with the host's wired NIC driver, DHCPv4 networking, and an initrd OpenSSH server on port `2222`.
-   Unlock remotely using `task unlock -- <machine>` or manual `ssh -p 2222` backed by a non-deployed Clan passphrase secret (see [Initrd unlock](luks_initrd_unlock.md)).
-2. **Host-by-host cluster rollout.** Convert the remaining hosts one at a time, stripping old service tags as hosts are migrated so we can selectively add services back on top of LUKS.
-   (Completed for all 10 hosts in PR #716; see [Enrolling a host](luks_enrolling_host.md).)
-3. **In-cluster HA Tang + Clevis unattended unlock (`acer` first).** Run a 4-node Keepalived HA Tang cluster behind VIP `192.168.1.54:7654` with TPM 1.2-sealed keys (see [Tang](tang.md)), enable `boot.initrd.clevisLuksAskpass` with `useTang = true` in `modules/tags/luks.nix`, and bind each host's LUKS2 root volume to the VIP via `clevis-bind <machine>` (see [Clevis + Tang enrolment](clevis_tang_enrolment.md)).
-   Single-node reboots then unlock unattended while full-cluster cold boots still require operator fallback unlock via `task unlock -- <machine>`.
-4. **Future hardening (optional).** If needed later, replace the single shared VIP pin with a Clevis SSS threshold pin across multiple independent Tang servers.
-   The legacy double-encryption and PKI components (TPM 1.2 PKI, OpenBao, ACME/Lego, and `gocryptfs`) were removed in PR #716 so the cluster can adopt Clan's built-in PKI support; any component needed later can be restored from that PR's git history.
-   The TPM 1.2 PKI and ACME/Lego stack was later revived without `gocryptfs` (see [PKI overview](../pki/overview.md)).
+The four-node Keepalived HA Tang cluster uses TPM 1.2-sealed keys behind VIP `192.168.1.54:7654` (see [Tang](tang.md)).
+`modules/tags/luks.nix` enables `boot.initrd.clevisLuksAskpass` with `useTang = true`, and `clevis-bind <machine>` binds each LUKS2 root volume to the VIP (see [Clevis + Tang enrolment](clevis_tang_enrolment.md)).
+Single-node reboots unlock unattended, while full-cluster cold boots require operator fallback unlock via `task unlock -- <machine>`.
+
+PR #716 removed the legacy OpenBao and `gocryptfs` components; their earlier implementation remains in that PR's git history.
+The TPM 1.2 PKI and ACME/Lego stack was later revived without `gocryptfs` (see [PKI overview](../pki/overview.md)).
 
 ## Disk layout (`modules/disko.nix`)
 

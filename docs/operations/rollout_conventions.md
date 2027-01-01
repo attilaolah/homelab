@@ -31,7 +31,7 @@ See [ACME servers](../pki/acme_servers.md) and [ACME clients](../pki/acme_client
 
 - `clan ssh <host> -c …` passes trailing arguments as `argv` to `exec` (not a shell string), always allocates a TTY, and swallows non-zero exit codes on key-based auth.
 - Wrap shell expressions in `clan ssh <host> -c bash -c '…'`, or use direct `ssh -T` against the inventory IP when exit codes or piped stdin matter.
-- Upstream status is tracked in [TODO](../todo.md).
+- Non-interactive helpers such as `clevis-bind` and `boot-ram-installer` use direct `ssh -T` for these reasons.
 
 ## Git
 

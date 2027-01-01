@@ -1,36 +1,25 @@
 # Post-LUKS secret rotation
 
-Related: [SOPS and operator keys](sops_and_keys.md), [Caddy HTTPS](../services/caddy.md), [Tailscale](../services/tailscale.md), [LUKS initrd unlock](../storage/luks_initrd_unlock.md), [Tang](../storage/tang.md), [TODO](../todo.md), [Index](../index.md).
+Related: [SOPS and operator keys](sops_and_keys.md), [Caddy HTTPS](../services/caddy.md), [Tailscale](../services/tailscale.md), [LUKS initrd unlock](../storage/luks_initrd_unlock.md), [Tang](../storage/tang.md), [Index](../index.md).
 
 ## Why rotate
 
 The initial 10 hosts (`acer`, `aloe`, `aria`, `hoya`, `ilex`, `inga`, `iris`, `rosa`, `sida`, `unio`) previously stored their SOPS machine age private key (`/var/lib/sops-nix/key.txt`) in cleartext on unencrypted disks that were repartitioned without shredding.
 Runtime secrets themselves (`openssh`, `user-password-root`, `tailscale`, etc.) are decrypted into RAM (`/run/secrets`), not written to disk—however, because the encrypted SOPS ciphertexts are stored in git and `/nix/store`, recovering an old `/var/lib/sops-nix/key.txt` from unshredded blocks would allow decrypting any secret ever encrypted to that machine's age key.
 
-Rotate the **machine age keys first**, then rotate every secret that was encrypted to them (`luks/passphrase`, `openssh-ca`, and `tpm-owner-auth` use `deploy = false` and were never encrypted to any machine key, so they do not need rotation).
+The machine age keys were rotated first, followed by every secret encrypted to them.
+The `luks/passphrase`, `openssh-ca`, and `tpm-owner-auth` secrets use `deploy = false` and were never encrypted to a machine key, so they did not need rotation.
 
-## Checklist
+## Rotation history
 
-- [x] **1. Machine SOPS age keys (`sops/machines/<host>/key.json`)**
-  - Completed in PR #722 (see [SOPS and operator keys](sops_and_keys.md)): rotated the operator age key and all 10 machine SOPS age keys to post-quantum hybrid (`age1pq1…`) keys, deployed the new machine keys onto the LUKS-encrypted disks, rotated all secrets onto the new `ky1024_cv448` GPG encryption subkey (with fresh DEKs), and added a `no-classical-age-keys` `prek` hook.
-  - Note: upstream Clan tracking for post-quantum hybrid age keys ([clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338), [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483)) only affects Clan's native `age` backend; the `sops` backend already supports `age1pq1…` keys cleanly.
+PR #722 rotated the operator age key and all 10 machine SOPS age keys to post-quantum hybrid keys, rotated secrets onto a new GPG encryption subkey with fresh data encryption keys, and added a guard against classical age keys (see [SOPS and operator keys](sops_and_keys.md)).
+Upstream Clan tracking for post-quantum hybrid age keys ([clan-core#7338](https://git.clan.lol/clan/clan-core/pulls/7338), [clan-core#8483](https://git.clan.lol/clan/clan-core/issues/8483)) affects Clan's native `age` backend; the `sops` backend supports `age1pq1…` keys.
 
-- [x] **2. Root passwords (`user-password-root`)**
-  - Regenerated for all 10 migrated hosts with `clan vars generate <host> --generator user-password-root --regenerate` and deployed sequentially with `clan machines update <host> --build-host localhost`.
+The root passwords and SSH host keys were regenerated for all 10 hosts and deployed sequentially.
+Regenerating the `openssh` generator automatically re-signs `openssh-cert` using `openssh-ca`; the operator also refreshed `~/.ssh/known_hosts`.
+The shared Tailscale auth key and the `dorn.haus` Cloudflare API token were replaced and the old credentials revoked (see [Tailscale](../services/tailscale.md) and [Caddy HTTPS](../services/caddy.md)).
+Existing Tailscale node keys on encrypted disks remained valid without re-authentication.
 
-- [x] **3. SSH host keys (`openssh` and `openssh-cert`)**
-  - Regenerated host keys (and automatically re-signed `openssh-cert` using `openssh-ca`, which has `deploy = false` and was never encrypted to any machine key) for all 10 migrated hosts with `clan vars generate <host> --generator openssh --regenerate`, deployed sequentially, and refreshed `~/.ssh/known_hosts`.
-
-- [x] **4. Shared Tailscale auth key (`tailscale/auth-key`)**
-  - Replaced the pre-LUKS reusable Tailscale auth key with `clan vars generate iris --generator tailscale --regenerate`, revoked the old key in the Tailscale Admin Console, and deployed sequentially to all 10 hosts (see [Tailscale](../services/tailscale.md)).
-    Existing post-LUKS node keys on encrypted disks remain valid without re-auth.
-
-- [x] **5. Cloudflare API token (`caddy-cloudflare`)**
-  - Replaced the `dorn.haus` Cloudflare API token with `clan vars generate aria ilex --generator caddy-cloudflare --regenerate`, deployed sequentially to `aria` and `ilex`, restarted `caddy.service` on both peers, and revoked the previous token (see [Caddy HTTPS](../services/caddy.md)).
-
-- [x] **6. Initrd SSH host keys (`initrd-ssh`)**
-  - Regenerated all 10 `initrd-ssh/ssh_host_mldsa44_ed25519_key` keypairs with `clan vars generate <host> --generator initrd-ssh --regenerate` and deployed sequentially (`task unlock` automatically pins the regenerated `.pub` files, see [LUKS initrd unlock](../storage/luks_initrd_unlock.md)).
-
-- [x] **7. HA Tang keys and Clevis bindings (`tang-keys`, `tang/{key.sealed,keys.jwe}`, and LUKS Clevis slots)**
-  - Rotated shared `tang-keys`, cleared and re-sealed `tang/{key.sealed,keys.jwe}` to the TPM 1.2 on `hoya`, `inga`, `iris`, and `acer` via `tang-seal`, deployed sequentially and flushed `/run/tang` (`tang-wipe.service`), and unbound/re-bound Clevis LUKS slots across all 10 hosts (`clevis luks unbind` then `clevis-bind`, canary reboot verified on `acer`).
-    See [Tang](../storage/tang.md) and [Clevis + Tang enrolment](../storage/clevis_tang_enrolment.md).
+The initrd SSH host keys were regenerated and deployed sequentially; `task unlock` pins their public keys (see [LUKS initrd unlock](../storage/luks_initrd_unlock.md)).
+The shared Tang keys were rotated, re-sealed to the TPMs on `hoya`, `inga`, `iris`, and `acer`, and deployed with `/run/tang` flushed via `tang-wipe.service`.
+Clevis slots were unbound and re-bound across the 10 hosts, with a canary reboot on `acer` (see [Tang](../storage/tang.md) and [Clevis + Tang enrolment](../storage/clevis_tang_enrolment.md)).

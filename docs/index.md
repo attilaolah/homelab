@@ -17,7 +17,7 @@ Each page starts with a `Related:` line linking neighbouring pages.
 ## Security
 
 - [SOPS and operator keys](security/sops_and_keys.md): post-quantum age keys and GPG subkeys.
-- [Post-LUKS secret rotation](security/secret_rotation.md): rotation checklist and status.
+- [Post-LUKS secret rotation](security/secret_rotation.md): exposure and rotation history.
 
 ## Storage and disk encryption
 
@@ -42,7 +42,3 @@ Each page starts with a `Related:` line linking neighbouring pages.
 - [PostgreSQL HA](services/postgres.md): Patroni + etcd architecture.
 - [PostgreSQL operations](services/postgres_operations.md): rollout, verification, switchover.
 - [Tailscale](services/tailscale.md)
-
-## Planning
-
-- [TODO](todo.md): future upgrades.
