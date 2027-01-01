@@ -176,16 +176,41 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1798707818,
-        "narHash": "sha256-wDYkOXinAmxiP+XXK+yBhn0Yn+BRPeLc7QjO4YCl/7E=",
-        "rev": "11059ad89cac3bcc4be50a035eeceb52e0545eec",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1156132.11059ad89cac/nixexprs.tar.zst"
+        "lastModified": 1798841987,
+        "narHash": "sha256-7xU4g2HRR44QRnmESkclT+Sx6aVUF3suYMremTPo+HQ=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "494397d7509feecd226a83beb2df8553fd0a7ae8",
+        "type": "github"
       },
       "original": {
-        "id": "nixpkgs",
-        "ref": "nixos-unstable",
-        "type": "indirect"
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs-patch-pr-601344": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-GsglcsJfKjE3qnw2omHHnHarbUiRYU2raJ+BXu5L5Mc=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/601344.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/601344.patch?full_index=1"
+      }
+    },
+    "nixpkgs-patch-pr-608285": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-QravWqW3qMFyaMKHyEtf/lJH70ZkrzgTmarogjsSRV0=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/608285.patch?full_index=1"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/608285.patch?full_index=1"
       }
     },
     "nixpkgs-patcher": {
@@ -208,6 +233,8 @@
         "acme-eab": "acme-eab",
         "clan-core": "clan-core",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-patch-pr-601344": "nixpkgs-patch-pr-601344",
+        "nixpkgs-patch-pr-608285": "nixpkgs-patch-pr-608285",
         "nixpkgs-patcher": "nixpkgs-patcher"
       }
     },

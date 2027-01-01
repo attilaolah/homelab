@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs";
     nixpkgs-patcher.url = "github:gepbird/nixpkgs-patcher";
 
     acme-eab = {
@@ -10,6 +10,17 @@
     clan-core = {
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # ruff: 0.17.6 -> 0.17.7
+    nixpkgs-patch-pr-601344 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/601344.patch?full_index=1";
+      flake = false;
+    };
+    # ruff: 0.17.7 -> 0.17.8
+    nixpkgs-patch-pr-608285 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/608285.patch?full_index=1";
+      flake = false;
     };
   };
 
