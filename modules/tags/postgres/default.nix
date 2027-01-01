@@ -251,21 +251,23 @@ in {
     ];
 
     services = {
-      patroni-watchdog = let
-        udevadm = lib.getExe' pkgs.systemd "udevadm";
-      in {
+      patroni-watchdog = {
         description = "Load dedicated software watchdog device for Patroni";
         after = ["systemd-udev-trigger.service"];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          ExecStart = lib.getExe (pkgs.writeShellApplication {
+            name = "patroni-watchdog";
+            runtimeInputs = with pkgs; [kmod systemd];
+            text = ''
+              udevadm settle
+              modprobe softdog
+              udevadm trigger --subsystem-match=watchdog --attr-match=identity="Software Watchdog" --action=change --settle
+              test -c ${lib.escapeShellArg watchdogDevice}
+            '';
+          });
         };
-        script = ''
-          ${udevadm} settle
-          ${lib.getExe' pkgs.kmod "modprobe"} softdog
-          ${udevadm} trigger --subsystem-match=watchdog --attr-match=identity="Software Watchdog" --action=change --settle
-          test -c ${lib.escapeShellArg watchdogDevice}
-        '';
       };
 
       patroni = {
