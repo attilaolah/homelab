@@ -99,8 +99,7 @@ in {
                 {
                   type = "ACME";
                   name = "internal";
-                  # Omit CN so step-ca issues RFC 5280 SAN-only certificates
-                  # (empty Subject + critical SAN).
+                  # Omit CN so step-ca issues RFC 5280 SAN-only certificates.
                   forceCN = false;
                   requireEAB = true;
                   claims = {
