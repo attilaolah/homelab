@@ -13,7 +13,7 @@
   pgPort = 5432;
   restApiPort = 8008;
   etcdClientPort = 2379;
-  lanSubnet = "192.168.1.0/24";
+  lanSubnet = machineData.lan.subnet;
   socketDir = "/run/postgresql";
   restApiUser = "patroni";
   etcdPatroniUser = "patroni";

@@ -1,4 +1,12 @@
-let
+import ./lib.nix {
+  network = {
+    # The internal network uses the same first two octets with a third octet of 0.
+    lan = "192.168.1";
+    vips = {
+      caddy = 43;
+      tang = 54;
+    };
+  };
   # ALL machines need to be registered here.
   # Numbers are used to build the network suffix, i.e. 8 -> 192.168.1.8.
   ids = {
@@ -18,6 +26,7 @@ let
   tags = {
     # Machines running the Smallstep ACME server (TPM 1.2-backed RSA-2048 intermediate CA).
     # Deploy via acme_bootstrap first, move here locally before running `tpm-tls-sign`, then deploy.
+    # Tag order determines numbered ACME service DNS records.
     acme = [
       "acer"
       "inga"
@@ -45,12 +54,20 @@ let
 
     # Caddy's VRRP peers listen only on the 192.168.1.43 virtual IP.
     # The standby keeps its listener ready so it can serve as soon as it owns it.
+    # Tag order determines numbered Caddy service DNS records and descending VRRP priority.
     caddy = [
-      "aria"
       "ilex"
+      "aria"
+    ];
+
+    # Lightweight DNS servers, in service-number order.
+    dns = [
+      "unio"
+      "aria"
     ];
 
     # 3-node etcd cluster backing Patroni leader election (TLS 1.3 mTLS).
+    # Tag order determines numbered etcd service DNS records.
     etcd = [
       "acer"
       "hoya"
@@ -73,41 +90,28 @@ let
     ];
 
     # HA PostgreSQL 19 cluster managed by Patroni (iris primary, acer sync standby).
+    # Tag order determines numbered PostgreSQL service DNS records.
     postgres = [
-      "acer"
       "iris"
+      "acer"
     ];
 
     # Highly available Tang servers behind VIP 192.168.1.54:7654 (TPM 1.2-sealed keys).
+    # Tag order determines numbered Tang service DNS records and descending VRRP priority.
+    # Lower-memory nodes are first so larger nodes stay idle.
     tang = [
-      "acer"
       "hoya"
       "inga"
       "iris"
+      "acer"
     ];
   };
 
   # Subdomain under the cluster domain for individual node hostnames (<host>.node.<domain>).
-  nodeSubdomain = "node";
+  node.subdomain = "node";
 
   # Machines that are on the internal network.
   # These should eventually be moved to the external network after initial setup.
   internal = [
   ];
-in {
-  inherit ids internal nodeSubdomain tags;
-
-  machines =
-    builtins.mapAttrs (name: id: let
-      lan =
-        if builtins.elem name internal
-        then 0
-        else 1;
-      ip4 = x: y: "192.168.${toString x}.${toString y}";
-    in {
-      ip = ip4 lan id;
-
-      tags = builtins.filter (tag: builtins.elem name tags.${tag}) (builtins.attrNames tags);
-    })
-    ids;
 }

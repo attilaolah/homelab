@@ -94,6 +94,7 @@ def test_direnv_watches_machine_data_not_helper_sources() -> None:
     """Helper source changes require an explicit direnv reload."""
     envrc = (ROOT / ".envrc").read_text(encoding="utf-8")
     assert "watch_file inventory/data.nix" in envrc
+    assert "watch_file inventory/lib.nix" in envrc
     assert "watch_file overlays/update_machines/default.nix" not in envrc
     assert "watch_file overlays/update_machines/update.sh" not in envrc
 

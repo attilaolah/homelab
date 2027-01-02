@@ -5,6 +5,10 @@
 }: final: prev: let
   pki = import ../../modules/lib/pki.nix;
   template = import ../../modules/lib/template.nix;
+  # This is used only by the explicit signing command, not by a vars generator.
+  extensions = final.writeText "intermediate_ca.ext" (template intermediateCaExt {
+    lanNetwork = machineData.lan.address 0;
+  });
   machinesJson = final.writeText "tpm-tls-sign-machines.json" (
     builtins.toJSON (final.lib.mapAttrs (_: machine: machine.ip) machineData.machines)
   );
@@ -26,7 +30,7 @@ in
         clusterCaCertificateFile = pki.cluster.ca.crt;
         clusterCaGenerator = pki.cluster.ca.gen;
         clusterCaKeyFile = pki.cluster.ca.key;
-        inherit intermediateCaExt;
+        intermediateCaExt = "${extensions}";
         machinesJson = "${machinesJson}";
         tpmCaCertificateFile = builtins.baseNameOf pki.tpm.ca.crt;
         tpmCaCsr = pki.tpm.ca.csr;

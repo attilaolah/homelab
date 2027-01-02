@@ -23,3 +23,4 @@ Existing Tailscale node keys on encrypted disks remained valid without re-authen
 The initrd SSH host keys were regenerated and deployed sequentially; `task unlock` pins their public keys (see [LUKS initrd unlock](../storage/luks_initrd_unlock.md)).
 The shared Tang keys were rotated, re-sealed to the TPMs on `hoya`, `inga`, `iris`, and `acer`, and deployed with `/run/tang` flushed via `tang-wipe.service`.
 Clevis slots were unbound and re-bound across the 10 hosts, with a canary reboot on `acer` (see [Tang](../storage/tang.md) and [Clevis + Tang enrolment](../storage/clevis_tang_enrolment.md)).
+This is a historical account, not a safe procedure for a future Tang URL or key migration; plan and verify an independent unlock path before changing existing bindings.
