@@ -14,7 +14,17 @@
   state = pki.acme.dir;
   isAcmeServer = builtins.elem config.networking.hostName (machineData.tags.acme or []);
 in {
+  options.homelab.acme.additionalDnsNames = lib.mkOption {
+    type = lib.types.listOf (lib.types.strMatching "[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?");
+    default = [];
+    description = "Additional DNS names to include in the host TLS certificate.";
+  };
+
   config = lib.mkMerge [
+    (lib.mkIf (builtins.elem config.networking.hostName (machineData.tags.valkey or [])) {
+      homelab.acme.additionalDnsNames = ["valkey.svc"];
+    })
+
     (lib.mkIf deployAccount {
       clan.core.vars.generators.acme-accounts = {
         files =
@@ -80,6 +90,7 @@ in {
                 ACME_PORT = pki.acme.port;
                 ACME_ACCOUNT = "root@${commonName}";
                 ACME_COMMON_NAME = commonName;
+                ACME_ADDITIONAL_DNS_NAMES = lib.concatStringsSep " " config.homelab.acme.additionalDnsNames;
                 ACME_LAN_IP = config.homelab.lan.ip4;
                 ACME_STATE = state;
                 ACME_TLS = pki.tls.dir;
