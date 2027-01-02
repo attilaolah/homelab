@@ -6,6 +6,7 @@ import ./lib.nix {
     "garage"
     "homepage"
     "pocket_id"
+    "valkey"
   ];
   numbered = [
     "acme"

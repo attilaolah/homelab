@@ -103,6 +103,7 @@ def test_inventory_exported_values(inventory: dict) -> None:
         "pocket_id": ["aloe"],
         "postgres": ["iris", "acer"],
         "tang": ["hoya", "inga", "iris", "acer"],
+        "valkey": ["rosa"],
     }
     assert inventory == {
         "ids": ids,
@@ -232,6 +233,7 @@ def test_inventory_records(records: dict[str, set[str]], inventory: dict) -> Non
         "pocket-id.svc": {ip["aloe"]},
         "homepage.svc": {ip["rosa"]},
         "garage.svc": {ip["sida"]},
+        "valkey.svc": {ip["rosa"]},
     }
 
 
@@ -367,7 +369,7 @@ def test_records_follow_category_order(inventory: dict) -> None:
     entries = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
     numbered = ("acme", "dns", "etcd", "postgres")
     ha = ("caddy", "tang")
-    singletons = ("garage", "homepage", "pocket_id")
+    singletons = ("garage", "homepage", "pocket_id", "valkey")
     expected_names = [
         [f"{index}.{tag}.svc", f"{tag}.svc"]
         for tag in numbered
@@ -383,7 +385,7 @@ def test_records_follow_category_order(inventory: dict) -> None:
     assert [entry["names"] for entry in entries] == expected_names
 
 
-@pytest.mark.parametrize("tag", ["garage", "homepage", "pocket_id"])
+@pytest.mark.parametrize("tag", ["garage", "homepage", "pocket_id", "valkey"])
 def test_singleton_records_reject_empty_tags(tag: str) -> None:
     """Singleton DNS services require a tagged host with a useful error."""
     expression = f"""

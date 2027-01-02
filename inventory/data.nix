@@ -105,6 +105,11 @@ import ./lib.nix {
       "iris"
       "acer"
     ];
+
+    # Single-node Valkey service on rosa.
+    valkey = [
+      "rosa"
+    ];
   };
 
   # Subdomain under the cluster domain for individual node hostnames (<host>.node.<domain>).

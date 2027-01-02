@@ -15,6 +15,7 @@ set -euo pipefail
 : "${DEPLOY_ACCOUNT:?}"
 
 read -r -a acme_hosts <<<"${ACME_HOSTS}"
+read -r -a additional_dns_names <<<"${ACME_ADDITIONAL_DNS_NAMES:-}"
 provision_host="${ACME_PROVISION_HOST:-}"
 if [[ -n "${provision_host}" ]]; then
   found=0
@@ -67,6 +68,9 @@ for acme_host in "${acme_hosts[@]}"; do
     --tls
     --tls.address "${ACME_LAN_IP}:443"
   )
+  for dns_name in "${additional_dns_names[@]}"; do
+    lego_common+=(--domains "${dns_name}")
+  done
 
   if [[ ! -s "${account_json}" || ! -s "${account_key}" ]]; then
     rm -f "${account_json}" "${account_key}"
