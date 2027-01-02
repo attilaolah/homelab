@@ -77,7 +77,8 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
 
    Enter the access key ID and secret access key at their respective prompts.
    Both are stored as encrypted Clan secrets and loaded as systemd credentials.
-   To rotate them, create and authorize a new Garage key, rerun the generator with `--regenerate`, commit the encrypted variables, redeploy `aloe`, and restart `pocket-id.service` with `clan ssh aloe -c systemctl restart pocket-id.service` before revoking the old key.
+   To rotate them, create and authorize a new Garage key, rerun the generator with `--regenerate`, commit the encrypted variables, redeploy `aloe`, and restart `pocket-id.service` with `clan ssh aloe -c systemctl restart pocket-id.service`.
+   Before revoking the old key, follow [verification](#verification) to confirm `pocket-id.service` reports `active` and that an image can be uploaded and retrieved using the new key; do not rely on the restart command's exit status.
 
 5. After the database and bucket are ready, commit the encrypted variables under `vars/per-machine/aloe/pocket-id/`, `vars/per-machine/aloe/pocket-id-s3/`, `vars/shared/pocket-id-postgres/`, and `vars/shared/maxmind/`.
 6. For a fresh installation, block external access to `auth.dorn.haus` before deploying `aloe` and keep it blocked while the database has no users.
