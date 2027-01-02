@@ -1,4 +1,4 @@
-"""Exercise the installed task CLI wrapper with a simulated inventory.
+"""Exercise Task with a simulated inventory and fake Clan commands.
 
 SPDX-FileCopyrightText: 2026 Attila Oláh
 SPDX-License-Identifier: MIT OR Apache-2.0
@@ -25,16 +25,6 @@ def task_env(tmp_path: Path) -> dict[str, str]:
         Environment for the task CLI.
 
     """
-    wrapper = tmp_path / "task"
-    installed_wrapper = os.environ.get("TASK_WRAPPER_UNDER_TEST")
-    if installed_wrapper:
-        wrapper.symlink_to(installed_wrapper)
-    else:
-        task = shutil.which("task")
-        assert task is not None
-        template = (ROOT / "scripts/task.sh").read_text(encoding="utf-8")
-        wrapper.write_text(template.replace("@task@", task), encoding="utf-8")
-        wrapper.chmod(0o755)
     inventory = tmp_path / "machines.json"
     inventory.write_text(json.dumps(MACHINES), encoding="utf-8")
     helper = tmp_path / "update-machines"
@@ -88,8 +78,7 @@ def _commands(env: dict[str, str]) -> list[str]:
 @pytest.mark.parametrize(
     ("args", "machines"),
     [
-        (("update", "rosa"), ("rosa",)),
-        (("update", "acer", "unio"), ("acer", "unio")),
+        (("update", "--", "rosa", "unio"), ("rosa", "unio")),
         (("--silent", "update", "--", "rosa"), ("rosa",)),
         (("update", "--", "unio", "acer"), ("unio", "acer")),
         (("update",), ("acer", "rosa", "unio")),
@@ -109,16 +98,11 @@ def test_update_selection(
     ]
 
 
-@pytest.mark.parametrize(
-    "args",
-    [("update", "acer", "unknown"), ("update", "--", "acer", "unknown")],
-)
 def test_unknown_host_fails_before_builds(
     task_env: dict[str, str],
-    args: tuple[str, ...],
 ) -> None:
     """Reject an unknown host without running any Clan commands."""
-    status, output = _run(task_env, *args)
+    status, output = _run(task_env, "update", "--", "acer", "unknown")
     assert status != 0
     assert "Unknown machine: unknown" in output
     assert _commands(task_env) == []
@@ -128,18 +112,66 @@ def test_invalid_shell_syntax_is_not_executed(
     task_env: dict[str, str],
     tmp_path: Path,
 ) -> None:
-    """Do not interpolate a positional host as shell code."""
+    """Do not interpolate a host argument as shell code."""
     marker = tmp_path / "marker"
-    status, output = _run(task_env, "update", f"$(touch {marker})")
-    assert status != 0
-    assert "Invalid machine name" in output
+    status, output = _run(task_env, "update", "--", f"$(touch {marker})")
+    assert status != 0, output
     assert not marker.exists()
+    assert _commands(task_env) == []
+
+
+def test_host_arguments_are_passed_verbatim(
+    task_env: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """Keep each native Task argument intact, including shell syntax."""
+    recorder = tmp_path / "helper with spaces"
+    recorder.write_text(
+        '#!/usr/bin/env bash\nprintf "%s\\0" "$@" > "$ARGV_LOG"\n',
+        encoding="utf-8",
+    )
+    recorder.chmod(0o755)
+    log = tmp_path / "arguments"
+    env = {**task_env, "UPDATE_MACHINES": str(recorder), "ARGV_LOG": str(log)}
+    hosts = (
+        "rosa",
+        "with spaces",
+        "",
+        "a'b",
+        'a"b',
+        "line\nbreak",
+        "$(false)",
+        "--reboot",
+    )
+    status, output = _run(env, "update", "--", *hosts)
+    assert status == 0, output
+    assert log.read_bytes().split(b"\0") == [
+        arg.encode() for arg in ("update", "--", *hosts, "")
+    ]
+
+
+def test_host_template_cannot_execute_shell(
+    task_env: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """A host containing template syntax must not execute a template function."""
+    marker = tmp_path / "host-template-marker"
+    status, output = _run(task_env, "update", "--", f'{{{{sh "touch {marker}"}}}}')
+    assert status != 0, output
+    assert not marker.exists()
+    assert _commands(task_env) == []
+
+
+def test_template_like_host_is_rejected(task_env: dict[str, str]) -> None:
+    """A template-like host must not cause any fleet operation."""
+    status, output = _run(task_env, "update", "--", "{{.FOO}}")
+    assert status != 0, output
     assert _commands(task_env) == []
 
 
 def test_reboot_shortcut_validates_selection(task_env: dict[str, str]) -> None:
     """The reboot shortcut also passes all names to the helper before building."""
-    status, output = _run(task_env, "update:reboot", "rosa", "unknown")
+    status, output = _run(task_env, "update:reboot", "--", "rosa", "unknown")
     assert status != 0
     assert "Unknown machine: unknown" in output
     assert _commands(task_env) == []
@@ -147,7 +179,7 @@ def test_reboot_shortcut_validates_selection(task_env: dict[str, str]) -> None:
 
 def test_reboot_shortcut_updates_only_selected_host(task_env: dict[str, str]) -> None:
     """The reboot shortcut builds and updates the requested host only."""
-    status, output = _run(task_env, "update:reboot", "rosa")
+    status, output = _run(task_env, "update:reboot", "--", "rosa")
     assert status == 0, output
     assert "rosa is back up and healthy" in output
     assert _commands(task_env) == [
@@ -170,18 +202,6 @@ def test_assignment_only_invocations_are_forwarded(
     ]
 
 
-@pytest.mark.parametrize("args", [("rosa", "FOO=bar"), ("FOO=bar", "rosa")])
-def test_assignments_cannot_be_mixed_with_hosts(
-    task_env: dict[str, str],
-    args: tuple[str, ...],
-) -> None:
-    """Reject mixed assignment and host arguments before any builds."""
-    status, output = _run(task_env, "update", *args)
-    assert status != 0
-    assert "Invalid machine name" in output
-    assert _commands(task_env) == []
-
-
 def test_assignment_value_is_not_executed(
     task_env: dict[str, str],
     tmp_path: Path,
@@ -194,7 +214,7 @@ def test_assignment_value_is_not_executed(
 
 
 @pytest.mark.parametrize("task_name", ["update", "update:reboot"])
-@pytest.mark.parametrize("variable", ["CLI_ARGS", "ARGS"])
+@pytest.mark.parametrize("variable", ["CLI_ARGS", "CLI_ARGS_LIST", "ARGS"])
 def test_assignment_cannot_override_host_arguments(
     task_env: dict[str, str],
     tmp_path: Path,
@@ -204,32 +224,24 @@ def test_assignment_cannot_override_host_arguments(
     """Assignments must not inject shell code into Task's host arguments."""
     marker = tmp_path / "marker"
     status, output = _run(task_env, task_name, f"{variable}=$(touch {marker})")
-    if variable == "CLI_ARGS":
+    assert not marker.exists()
+    if variable == "CLI_ARGS_LIST":
         assert status != 0, output
         assert _commands(task_env) == []
     else:
         assert status == 0, output
-    assert not marker.exists()
 
 
-@pytest.mark.parametrize("args", [("CLI_ARGS=rosa",), ("rosa", "CLI_ARGS=unknown")])
-def test_cli_args_assignment_cannot_bypass_selection(
+def test_cli_args_assignment_defaults_to_fleet(
     task_env: dict[str, str],
-    args: tuple[str, ...],
 ) -> None:
-    """Do not let a variable masquerade as a validated host selection."""
-    status, output = _run(task_env, "update", *args)
-    assert status != 0
-    assert "CLI_ARGS assignment is not allowed" in output
-    assert _commands(task_env) == []
-
-
-def test_ambiguous_mixed_tasks_fail_safely(task_env: dict[str, str]) -> None:
-    """A task name following an update is treated as a host and validated."""
-    status, output = _run(task_env, "update", "rosa", "ping")
-    assert status != 0
-    assert "Unknown machine: ping" in output
-    assert _commands(task_env) == []
+    """A CLI_ARGS assignment is not a host selection."""
+    status, output = _run(task_env, "update", "CLI_ARGS=unknown")
+    assert status == 0, output
+    assert _commands(task_env) == [
+        *(f"machines build --no-link {machine}" for machine in MACHINES),
+        *(f"machines update {machine} --build-host localhost" for machine in MACHINES),
+    ]
 
 
 @pytest.mark.parametrize("args", [(), ("--list",), ("ping", "--", "unknown")])
@@ -242,24 +254,4 @@ def test_other_task_usage(task_env: dict[str, str], args: tuple[str, ...]) -> No
     else:
         assert status == 0, output
         assert "update" in output
-    assert _commands(task_env) == []
-
-
-@pytest.mark.parametrize("option", ["--taskfile", "--dir"])
-def test_alternate_taskfile_is_not_rewritten(
-    task_env: dict[str, str],
-    tmp_path: Path,
-    option: str,
-) -> None:
-    """A custom Taskfile retains ordinary multi-task semantics."""
-    taskfile = tmp_path / "Taskfile.yml"
-    taskfile.write_text(
-        'version: "3"\ntasks:\n  update:\n    cmds: ["echo update-task"]\n  rosa:\n    cmds: ["echo rosa-task"]\n',
-        encoding="utf-8",
-    )
-    value = str(taskfile if option == "--taskfile" else tmp_path)
-    status, output = _run(task_env, option, value, "update", "rosa")
-    assert status == 0, output
-    assert "update-task" in output
-    assert "rosa-task" in output
     assert _commands(task_env) == []
