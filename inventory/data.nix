@@ -57,6 +57,11 @@ let
       "iris"
     ];
 
+    # Single-node Garage S3 storage, with mTLS on the node address.
+    garage = [
+      "sida"
+    ];
+
     # Pocket ID OIDC provider served behind TLS 1.3 mTLS.
     pocket_id = [
       "aloe"
