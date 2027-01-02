@@ -57,7 +57,7 @@ let
       "iris"
     ];
 
-    # Single-node Garage S3 storage, with mTLS on the node address.
+    # Single-node Garage S3 storage, with TLS on the node address.
     garage = [
       "sida"
     ];

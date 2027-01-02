@@ -20,8 +20,6 @@
     connect = 127.0.0.1:13900
     cert = ${pki.tls.crt}
     key = ${pki.tls.key}
-    CAfile = ${caFile.path}
-    verifyChain = yes
     sslVersionMin = TLSv1.3
   '';
 in {
@@ -104,7 +102,7 @@ in {
       '';
     };
     garage-tls = {
-      description = "mTLS terminator for Garage S3";
+      description = "TLS terminator for Garage S3";
       wantedBy = ["multi-user.target"];
       after = ["network-online.target" "issue-tls-certificate.service" "garage.service"];
       wants = ["network-online.target" "garage.service"];

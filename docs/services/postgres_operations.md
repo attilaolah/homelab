@@ -19,7 +19,7 @@ Related: [PostgreSQL HA architecture](postgres.md), [Rollout conventions](../ope
    ```sh
    clan machines update hoya iris --build-host localhost
    clan ssh iris -c bash -lc 'patronictl list'
-   clan machines update acer --build-host localhost
+   task update -- acer
    clan ssh iris -c etcd-bootstrap-auth
    ```
 
@@ -48,7 +48,7 @@ export PATRONI_ETCD3_PROTOCOL=https \
 patronictl list
 ```
 
-Drop into PostgreSQL as `root` over the local Unix socket:
+Check the PostgreSQL version and whether it is in recovery as `root` over the local Unix socket:
 
 ```sh
 clan ssh iris -c psql -U postgres -c 'SELECT version(), pg_is_in_recovery();'

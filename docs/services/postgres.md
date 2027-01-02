@@ -2,21 +2,21 @@
 
 Related: [PostgreSQL operations](postgres_operations.md), [PKI overview](../pki/overview.md), [Rollout conventions](../operations/rollout_conventions.md), [Index](../index.md).
 
-`iris` and `acer` run a highly available **PostgreSQL 19** cluster managed by **Patroni** (tagged `postgres` in `inventory/data.nix`), backed by a 3-node **etcd** Raft quorum across `iris`, `acer`, and `hoya` (tagged `etcd`, with `hoya` acting as the witness/arbiter node).
+`iris` and `acer` run a highly available **PostgreSQL** cluster managed by **Patroni** (tagged `postgres` in `inventory/data.nix`), backed by a 3-node **etcd** Raft quorum across `iris`, `acer`, and `hoya` (tagged `etcd`, with `hoya` acting as the witness/arbiter node).
 This page describes the architecture; rollout, verification, client connections and switchover are in [PostgreSQL operations](postgres_operations.md).
 
 ## etcd (`acer`, `hoya`, `iris`)
 
 - Peer traffic (`:2380`) and client traffic (`:2379`) enforce **TLS 1.3+ mTLS** using each host's short-lived SAN-only internal PKI certificate (`/run/pki/tls/tls.{crt,key}`, empty `Subject` with `critical` SAN) verified against the cold ML-DSA-65 root CA (`tls-ca`, see [PKI overview](../pki/overview.md)).
   Peer certificates are additionally pinned to `{acer,hoya,iris}.node.dorn.haus`.
-- **etcd RBAC:** client access (`:2379`) additionally enforces etcd v3 authentication (`etcdctl auth enable`).
+- **etcd RBAC:** client access (`:2379`) additionally enforces etcd v3 API authentication (`etcdctl auth enable`).
   Administrative access uses the `root` user (`/run/secrets/vars/shared/etcd/root-password`, `0400 root:root`), while Patroni authenticates as user `patroni` with `readwrite` permission restricted to the `/service/locker/` prefix (loaded via `LoadCredential`).
   Unprivileged processes in group `tls` cannot read or write etcd keys even though they can read `/run/pki/tls/tls.key`.
 - Firewall rules restrict `:2380` to `etcd` peers and `:2379` to `etcd` and `postgres` hosts.
 - Tuned for eMMC / small SSD longevity (`AUTO_COMPACTION_RETENTION=1`, `HEARTBEAT_INTERVAL=200`, `ELECTION_TIMEOUT=2000`, `MAX_WALS=3`, `QUOTA_BACKEND_BYTES=536870912`).
 - `etcd` watches its certificate files and reloads them automatically after each 2-day renewal.
 
-## Patroni + PostgreSQL 19 (`iris` primary, `acer` synchronous standby)
+## Patroni + PostgreSQL (`iris` primary, `acer` synchronous standby)
 
 - `iris` has `failover_priority: 100` and `acer` has `failover_priority: 50`.
 - Synchronous replication is enabled (`synchronous_mode: true`) with automatic degradation (`synchronous_mode_strict: false`) so writes have zero RPO while both nodes are healthy.
