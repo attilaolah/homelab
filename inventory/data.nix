@@ -62,6 +62,11 @@ let
       "sida"
     ];
 
+    # Homepage dashboard, served by the Caddy peers.
+    homepage = [
+      "rosa"
+    ];
+
     # Pocket ID OIDC provider served behind TLS 1.3 mTLS.
     pocket_id = [
       "aloe"
