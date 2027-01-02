@@ -12,22 +12,39 @@ Caddy connects over TLS 1.3 mTLS, verifies `rosa.node.dorn.haus` against the clu
 The firewall permits only the Caddy hosts to connect to the stunnel port, and stunnel verifies their certificate names.
 Certificate issuance reloads stunnel and the Caddy peers reload their client certificates.
 
-**Homepage currently has no authentication.**
-Anyone able to reach `dorn.haus`, including through public ingress, can view it and use any exposed functionality.
-Keep configuration and dashboard content suitable for public access until OIDC is configured.
+Homepage uses its built-in OIDC login with [Pocket ID](pocket_id.md).
+Anyone authorized for the Pocket ID client can access the dashboard; restrict the client to appropriate user groups in Pocket ID.
+The health check and static assets remain public.
 
 ## Procedure
 
-Ensure new module files are tracked by Git, then deploy `rosa` before the Caddy peers:
+1. In Pocket ID, create a confidential OIDC client named Dornhaus with callback URL `https://dorn.haus/api/auth/callback/homepage-oidc` and enable PKCE.
+   Restrict the client to the intended user groups, and record its client ID and generated client secret securely.
+2. Generate the independent session secret and import the client credentials at the hidden prompts:
 
-```sh
-task update -- rosa
-task update -- aria ilex
-```
+   ```sh
+   clan vars generate rosa --generator homepage-auth
+   clan vars generate rosa --generator homepage-oidc
+   ```
+
+   Commit the encrypted variables, never the plaintext credentials.
+   Do not regenerate the session secret casually: doing so invalidates existing sessions.
+
+3. Ensure new module files are tracked by Git, then deploy `rosa` before the Caddy peers:
+
+   ```sh
+   task update -- rosa
+   task update -- aria ilex
+   ```
+
+To rotate the client secret, create a new Pocket ID client secret, regenerate `homepage-oidc` with `--regenerate`, commit the encrypted vars, and redeploy `rosa`.
+Restart `homepage-dashboard.service` on `rosa` so systemd loads the new credentials.
+Verify a new login before revoking the old secret.
 
 ## Verification
 
 Check `systemctl status homepage-dashboard homepage-tls` on `rosa`, then visit `https://dorn.haus`.
+In a private browser session, verify that the dashboard requires login and that an authorized Pocket ID user can sign in.
 To test the Caddy VIP directly from a machine that trusts the public certificate:
 
 ```sh

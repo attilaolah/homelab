@@ -11,6 +11,12 @@
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   caddyHosts = inventory.tags.caddy or [];
   caddyIps = map (host: inventory.machines.${host}.ip) caddyHosts;
+  oidc = config.clan.core.vars.generators.homepage-oidc.files;
+  authSecret = config.clan.core.vars.generators.homepage-auth.files.secret;
+  startHomepage = pkgs.writeShellApplication {
+    name = "start-homepage";
+    text = builtins.readFile ./start_homepage.sh;
+  };
   stunnelConf = pkgs.writeText "homepage-stunnel.conf" (
     ''
       foreground = yes
@@ -43,10 +49,48 @@ in {
     }
   ];
 
+  clan.core.vars.generators = {
+    homepage-auth = {
+      files.secret = {
+        secret = true;
+        deploy = true;
+      };
+      runtimeInputs = with pkgs; [coreutils openssl];
+      script = ''
+        openssl rand -hex 32 | tr -d '\n' > "$out/secret"
+      '';
+    };
+    homepage-oidc = {
+      prompts = {
+        client-id = {
+          type = "hidden";
+          persist = true;
+          description = "Homepage Pocket ID client ID";
+        };
+        client-secret = {
+          type = "hidden";
+          persist = true;
+          description = "Homepage Pocket ID client secret";
+        };
+      };
+      files = {
+        client-id = {
+          secret = true;
+          deploy = true;
+        };
+        client-secret = {
+          secret = true;
+          deploy = true;
+        };
+      };
+    };
+  };
+
   services.homepage-dashboard = {
     enable = true;
     listenPort = common.port;
     allowedHosts = config.networking.domain;
+    settings.title = "Dornhaus";
   };
 
   networking.firewall.extraInputRules =
@@ -59,8 +103,24 @@ in {
     '';
 
   systemd.services = {
-    # The NixOS package runs the Next.js standalone server.
-    homepage-dashboard.environment.HOSTNAME = "127.0.0.1";
+    homepage-dashboard = {
+      environment = {
+        # The NixOS package runs the Next.js standalone server.
+        HOSTNAME = "127.0.0.1";
+        HOMEPAGE_AUTH_ENABLED = "true";
+        HOMEPAGE_EXTERNAL_URL = "https://${config.networking.domain}";
+        HOMEPAGE_OIDC_ISSUER = "https://auth.${config.networking.domain}";
+        HOMEPAGE_OIDC_NAME = "Pocket ID";
+      };
+      serviceConfig = {
+        LoadCredential = [
+          "auth-secret:${authSecret.path}"
+          "client-id:${oidc.client-id.path}"
+          "client-secret:${oidc.client-secret.path}"
+        ];
+        ExecStart = lib.mkForce "${lib.getExe startHomepage} ${lib.getExe config.services.homepage-dashboard.package}";
+      };
+    };
 
     homepage-tls = {
       description = "mTLS terminator for Homepage";
