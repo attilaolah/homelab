@@ -20,6 +20,12 @@
     (name: machine: lib.nameValuePair machine.ip [name "${name}.${nodeDomain}"])
     machineData.machines;
   disabled.enable = lib.mkForce false;
+  serviceDns = pkgs.writeText "svc.dns-delegate" ''
+    [Delegate]
+    DNS=${lib.concatMapStringsSep " " (host: machineData.machines.${host}.ip) machineData.tags.dns}
+    Domains=~svc
+    DefaultRoute=no
+  '';
 in {
   imports = [
     (inputs.self + /modules/firmware.nix)
@@ -87,6 +93,9 @@ in {
       "d ${pki.dir} 0755 root root - -"
       "d ${pki.tls.dir} 0750 root tls - -"
     ];
+    # An independent resolved scope leaves DHCP and Tailscale DNS untouched.
+    environment.etc."systemd/dns-delegate.d/svc.dns-delegate".source = serviceDns;
+    systemd.services.systemd-resolved.restartTriggers = [serviceDns];
     networking = {
       hosts =
         lanHosts
@@ -158,6 +167,7 @@ in {
     environment.defaultPackages = lib.mkForce [];
 
     services = {
+      resolved.enable = true;
       # D-Bus defaults to X11 autolaunch support.
       dbus.dbusPackage = pkgs.dbus.override {x11Support = false;};
       openssh.startWhenNeeded = true;

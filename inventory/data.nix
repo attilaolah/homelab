@@ -50,6 +50,12 @@ let
       "ilex"
     ];
 
+    # Lightweight DNS servers, in service-number order.
+    dns = [
+      "unio"
+      "aria"
+    ];
+
     # 3-node etcd cluster backing Patroni leader election (TLS 1.3 mTLS).
     etcd = [
       "acer"

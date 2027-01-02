@@ -42,6 +42,7 @@ Each page starts with a `Related:` line linking neighbouring pages.
 ## Services
 
 - [Caddy HTTPS](services/caddy.md)
+- [Service DNS](services/dns.md): internal `.svc` records and resolvers.
 - [Garage S3 storage](services/garage.md): single-node encrypted storage and TLS.
 - [Homepage dashboard](services/homepage.md): dashboard behind Caddy.
 - [Pocket ID](services/pocket_id.md): OIDC provider behind mTLS.
