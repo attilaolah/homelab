@@ -13,7 +13,7 @@ Internal TLS uses a three-layer chain with no static certificate material under 
   - `basicConstraints = critical, CA:true, pathlen:0`
   - `keyUsage = critical, keyCertSign, cRLSign`
   - `extendedKeyUsage = serverAuth, clientAuth`
-  - `nameConstraints = critical, permitted;DNS:.node.dorn.haus, permitted;IP:192.168.1.0/255.255.255.0, excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0`
+  - `nameConstraints = critical, permitted;DNS:.node.dorn.haus, permitted;DNS:.svc, permitted;IP:192.168.1.0/255.255.255.0, excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0`
 - **Socket-activated Step CA (`step-ca-proxy.socket` on `:9000`):** Runs on `acer` and `inga`, serving ACMEv2 with mandatory EAB at `https://<host>.node.dorn.haus:9000/acme/internal/directory`.
   The BadgerDB database lives directly at `/var/lib/step-ca/db` on the LUKS2-encrypted root filesystem (no `gocryptfs` layer).
   `systemd-socket-proxyd` stops `step-ca` after 2 minutes of inactivity (see [ACME servers](acme_servers.md)).
