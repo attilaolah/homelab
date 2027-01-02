@@ -1,6 +1,6 @@
 # Caddy HTTPS
 
-Related: [Pocket ID](pocket_id.md), [PKI overview](../pki/overview.md), [Secret rotation](../security/secret_rotation.md), [Index](../index.md).
+Related: [Homepage](homepage.md), [Pocket ID](pocket_id.md), [PKI overview](../pki/overview.md), [Secret rotation](../security/secret_rotation.md), [Index](../index.md).
 
 `aria` and `ilex` serve `dorn.haus` and `auth.dorn.haus` through a shared virtual IP (`192.168.1.43`).
 The HTTPS sites use Let's Encrypt production certificates.
@@ -8,6 +8,7 @@ Caddy uses only Cloudflare DNS-01 for issuance and renewal; HTTP-01 and TLS-ALPN
 HTTP requests redirect to HTTPS.
 
 `auth.dorn.haus` reverse-proxies over TLS 1.3 mTLS to Pocket ID on `aloe` (see [Pocket ID](pocket_id.md)), authenticating with the host's short-lived internal PKI certificate (`/run/pki/tls/tls.{crt,key}`) and pinning the cluster root CA (`tls-ca`).
+`dorn.haus` reverse-proxies over the same mTLS arrangement to [Homepage](homepage.md) on `rosa`.
 Caddy binds its admin API to a local-only Unix socket (`/run/caddy/admin.sock`, no TCP listener) so 2-day internal certificate renewals trigger a zero-downtime `caddy reload --force` without flapping keepalived.
 
 Issuance needs outbound access to Cloudflare, Let's Encrypt and the configured DNS resolvers, and requires the `_acme-challenge.dorn.haus` and `_acme-challenge.auth.dorn.haus` TXT records to propagate publicly.

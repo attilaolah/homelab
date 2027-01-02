@@ -18,6 +18,10 @@
   hasPocketId = pocketIdHosts != [];
   pocketIdHost = builtins.head pocketIdHosts;
   pocketIdFqdn = "${pocketIdHost}.${config.homelab.node.domain}";
+  homepage = import (inputs.self + /modules/tags/homepage/common.nix);
+  homepageHosts = inventory.tags.homepage or [];
+  hasHomepage = homepageHosts != [];
+  homepageFqdn = "${builtins.head homepageHosts}.${config.homelab.node.domain}";
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   caddyPeers = {
     aria = {
@@ -51,12 +55,16 @@ in {
       message = "The pocket_id tag supports at most one host when using SQLite.";
     }
     {
-      assertion = (!hasPocketId) || builtins.elem hostName (inventory.tags.acme_client or []);
-      message = "Proxying Pocket ID over mTLS requires caddy hosts to also be tagged with acme_client.";
+      assertion = builtins.length homepageHosts <= 1;
+      message = "The homepage tag supports at most one host.";
     }
     {
-      assertion = (!hasPocketId) || caFile.exists;
-      message = "Proxying Pocket ID over mTLS requires the shared ${pki.cluster.ca.gen} root CA certificate to exist.";
+      assertion = (!(hasPocketId || hasHomepage)) || builtins.elem hostName (inventory.tags.acme_client or []);
+      message = "Proxying services over mTLS requires caddy hosts to also be tagged with acme_client.";
+    }
+    {
+      assertion = (!(hasPocketId || hasHomepage)) || caFile.exists;
+      message = "Proxying services over mTLS requires the shared ${pki.cluster.ca.gen} root CA certificate to exist.";
     }
   ];
 
@@ -129,7 +137,23 @@ in {
         "${domain}".extraConfig = ''
           bind ${vip}
           ${acmeTls}
-          respond "OK" 200
+          ${
+            if hasHomepage
+            then ''
+              reverse_proxy https://${homepageFqdn}:${toString homepage.tlsPort} {
+                header_up Host {http.request.host}
+                transport http {
+                  tls_server_name ${homepageFqdn}
+                  tls_trust_pool file ${caFile.path}
+                  tls_client_auth ${pki.tls.crt} ${pki.tls.key}
+                  tls_timeout 15s
+                }
+              }
+            ''
+            else ''
+              respond "OK" 200
+            ''
+          }
         '';
       }
       // lib.optionalAttrs hasPocketId {
@@ -153,21 +177,21 @@ in {
     # Keepalived must not begin health tracking until Caddy has completed its systemd startup. `ip_nonlocal_bind` above
     # makes this valid on the standby.
     caddy = {
-      after = lib.optional hasPocketId "issue-tls-certificate.service";
-      wants = lib.optional hasPocketId "issue-tls-certificate.service";
+      after = lib.optional (hasPocketId || hasHomepage) "issue-tls-certificate.service";
+      wants = lib.optional (hasPocketId || hasHomepage) "issue-tls-certificate.service";
       before = ["keepalived.service"];
       requiredBy = ["keepalived.service"];
       serviceConfig = {
         RuntimeDirectory = "caddy";
         RuntimeDirectoryMode = "0750";
-        SupplementaryGroups = lib.optional hasPocketId "tls";
+        SupplementaryGroups = lib.optional (hasPocketId || hasHomepage) "tls";
         # systemd reads the root-only SOPS secret before dropping privileges.
         LoadCredential = ["cloudflare:${cloudflareToken}"];
       };
       environment.CADDY_CREDENTIALS_DIRECTORY = "%d";
     };
 
-    issue-tls-certificate = lib.mkIf hasPocketId {
+    issue-tls-certificate = lib.mkIf (hasPocketId || hasHomepage) {
       serviceConfig.ExecStartPost = [
         (lib.getExe (pkgs.writeShellApplication {
           name = "reload-caddy-tls";
