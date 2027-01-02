@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import pexpect
+import pytest
 from pexpect.popen_spawn import PopenSpawn
 
 SCRIPT = Path(__file__).resolve().parents[1] / "modules/tags/homepage/start_homepage.sh"
@@ -44,6 +45,21 @@ def test_missing_credential_fails(tmp_path: Path) -> None:
     """Do not start the application with missing credentials."""
     bash = shutil.which("bash")
     assert bash is not None
+    child = PopenSpawn(
+        [bash, "-e", str(SCRIPT), bash, "-c", "exit 0"],
+        env={**os.environ, "CREDENTIALS_DIRECTORY": str(tmp_path)},
+    )
+    child.expect(pexpect.EOF)
+    assert child.proc.wait(timeout=10) != 0
+
+
+@pytest.mark.parametrize("empty", ["auth-secret", "client-id", "client-secret"])
+def test_empty_credential_fails(tmp_path: Path, empty: str) -> None:
+    """Reject each empty credential before starting the application."""
+    bash = shutil.which("bash")
+    assert bash is not None
+    for name in ("auth-secret", "client-id", "client-secret"):
+        (tmp_path / name).write_text("" if name == empty else "value")
     child = PopenSpawn(
         [bash, "-e", str(SCRIPT), bash, "-c", "exit 0"],
         env={**os.environ, "CREDENTIALS_DIRECTORY": str(tmp_path)},
