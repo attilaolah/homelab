@@ -13,7 +13,7 @@ Any valid cluster-CA client certificate is accepted; there is no per-client cert
 Clients also need an S3 access key with the appropriate bucket permissions.
 Clients must trust the cluster CA, verify the node hostname and supply their own client certificate and private key; applications without client certificate support need a separately configured local TLS client proxy.
 The underlying S3 API, RPC and admin API bind to loopback only, so local users can reach them directly; restrict shell access to sida.
-Garage's replication factor is one, which upstream recommends only for test deployments: disk or host failure can lose data, so keep and test independent backups.
+Garage's replication factor is one, which upstream recommends only for test deployments: disk or host failure can lose data and there is no zone resilience, so keep and test independent backups.
 Metadata and objects use `/var/lib/garage` on sida's LUKS-encrypted root filesystem; monitor available disk space.
 
 ## Procedure
@@ -23,15 +23,18 @@ The per-node RPC secret and admin token are encrypted Clan secrets, not Nix stor
 Do not regenerate them casually: preserve the RPC secret and protect the full-access admin token.
 Systemd loads the secrets into private credentials and the service copies them into its private runtime directory with mode `0600` before starting Garage.
 Garage's permission check remains enabled, and the root CLI reads the original Clan secret paths from its configuration rather than the service's runtime copies.
-After the service has started, initialize a **new** empty cluster once on sida as root:
+After the service has started, initialize a **new** empty cluster once on sida as root, provided `garage layout show` reports version 0 with no staged changes:
 
 ```sh
 garage status
-garage layout assign -z home -c 1G <node-id>
+garage layout assign -z basement -c 1G <node-id>
+garage layout show
 garage layout apply --version 1
 ```
 
 Replace `<node-id>` with the ID shown by `garage status`.
+The `basement` zone identifies the location rather than grouping future sites under a generic `home` zone.
+Review the staged changes before applying them; applying a layout applies all staged changes.
 The capacity is ignored for this single-node layout, not a disk quota; it can be changed if nodes are added later.
 Do not reapply these initial layout commands on an existing cluster; inspect `garage layout show` and follow Garage's layout documentation for later changes.
 Create a bucket and an application-specific key, and grant only the required permissions:
