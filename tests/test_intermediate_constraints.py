@@ -105,6 +105,7 @@ def ca(tmp_path_factory: pytest.TempPathFactory) -> Path:
     [
         ("DNS:iris.node.dorn.haus", 0),
         ("DNS:acme.svc", 0),
+        ("DNS:0.acme.svc", 0),
         ("DNS:1.acme.svc", 0),
         ("DNS:2.acme.svc", 0),
         ("DNS:iris.node.dorn.haus,DNS:postgres.svc", 0),
