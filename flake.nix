@@ -103,8 +103,14 @@
       forAllSystems
       (system: let
         pkgs = pkgsForSystem system;
+        taskWrapper = pkgs.writeShellApplication {
+          name = "task";
+          text = (import ./modules/lib/template.nix) ./scripts/task.sh {
+            task = nixpkgs.lib.getExe' pkgs.go-task "task";
+          };
+        };
         ciPackages =
-          [(pythonFor pkgs)]
+          [taskWrapper (pythonFor pkgs)]
           ++ (with pkgs; [
             alejandra
             go-task

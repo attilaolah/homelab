@@ -18,7 +18,13 @@ Tasks are thin wrappers: the logic lives in Nix-built scripts under `overlays/up
 | `task ping` | Send one ICMP echo request to each host's inventory IP and report reachability |
 | `task unlock -- <machine>` | Unlock a LUKS-encrypted host over initrd SSH (see [Initrd unlock](../storage/luks_initrd_unlock.md)) |
 
-Pass machine names after `--` to limit a task to specific hosts, for example `task update:reboot -- acer hoya`.
+Use `task update rosa` or `task update acer unio` to build and update only those machines.
+The same positional shortcut works for `update:reboot`.
+Pass machine names after `--` for any machine task, for example `task update:reboot -- acer hoya` or `task ping -- rosa`.
+All selected names are validated before any builds or updates; unknown names fail without touching any hosts.
+The shortcut applies only when `update` or `update:reboot` is the first argument and every following argument is a host name.
+In this form all trailing names are hosts, even if they match task names; flags, variable assignments and multiple tasks cannot be mixed with hosts.
+For other Task flags or multiple tasks, put a flag before the task names (for example `task --silent update ping`), and use `--` to pass host names.
 `task ping` checks every selected host even if one fails, and exits nonzero if any host is unreachable.
 On Linux the task supplies `ping`; on macOS it uses the system `ping`.
 Selected hosts are checked in the order given, and all names are validated before any probe is sent.
