@@ -37,4 +37,13 @@ The example host is `acer`.
 
 5. **Roll out to the remaining hosts:**
 
-   Repeat steps 1–3 one host at a time for the remaining machines once `acer` is verified.
+Repeat steps 1–3 one host at a time for the remaining machines once `acer` is verified.
+
+## Existing bindings and VIP changes
+
+The procedure above is for a host without an existing Clevis binding; `clevis-bind` refuses to replace one.
+An existing LUKS token keeps the Tang URL used when it was enrolled, even if inventory and the helper now point to a different VIP.
+Before a VIP or subnet change, inventory the actual tokens and their URLs on every affected host, and plan to keep each old URL reachable with the matching Tang keys until its bindings are safely migrated and validated.
+Otherwise, ensure a separately verified console or initrd SSH unlock path and the recovery passphrase are available before a reboot, following the physical security precautions in [LUKS overview](luks_overview.md).
+Prepare and review a host-by-host binding migration and rollback procedure separately; do not remove a working binding or keyslot on the assumption that running `clevis-bind` will replace it.
+Validate the new binding and fallback unlock on a canary before proceeding to other hosts, while preserving a known-working unlock method throughout.

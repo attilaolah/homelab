@@ -8,41 +8,33 @@
 }: let
   # Reserved service address, outside host addresses (.100+) and network equipment (.1-.2).
   # .54 mirrors the default NixOS Tang port :7654 (just as Caddy's .43 mirrors :443).
-  vip = "192.168.1.54";
+  vip = inventory.lan.vips.tang;
   port = 7654;
   vrid = 54;
-  lanSubnet = "192.168.1.0/24";
+  lanSubnet = inventory.lan.subnet;
   runtimeDir = "/run/tang";
 
   hostName = config.networking.hostName;
   inventory = import (inputs.self + /inventory/data.nix);
   template = import (inputs.self + /modules/lib/template.nix);
 
-  # Ordered by lowest RAM first so lightweight nodes serve Tang while larger nodes stay idle.
   tangPeers = {
     hoya = {
       interface = "enp1s0";
-      priority = 150;
-      state = "MASTER";
     };
     inga = {
       interface = "enp1s0";
-      priority = 140;
-      state = "BACKUP";
     };
     iris = {
       interface = "eno1";
-      priority = 120;
-      state = "BACKUP";
     };
     acer = {
       interface = "enp0s20f0u3";
-      priority = 100;
-      state = "BACKUP";
     };
   };
 
   peer = tangPeers.${hostName};
+  vrrp = (import (inputs.self + /modules/lib/vrrp.nix) inventory.tags.tang [150 140 120 100]).${hostName};
   peerIps = map (name: inventory.machines.${name}.ip) (
     builtins.filter (name: name != hostName) (inventory.tags.tang or [])
   );
@@ -236,8 +228,8 @@ in {
             TANG_VRRP_HEALTH_CHECK = lib.getExe (pkgs.callPackage ./vrrp_health.nix {});
             VIRTUAL_IP = vip;
             VIRTUAL_ROUTER_ID = vrid;
-            VRRP_PRIORITY = peer.priority;
-            VRRP_STATE = peer.state;
+            VRRP_PRIORITY = vrrp.priority;
+            VRRP_STATE = vrrp.state;
           };
           ExecStartPre = lib.getExe (pkgs.callPackage ./vrrp_config_gen.nix {});
           ExecStart = "${lib.getExe pkgs.keepalived} --dont-fork --use-file /run/keepalived/keepalived.conf";

@@ -9,7 +9,7 @@
   inherit (config.networking) domain hostName;
 
   # Reserved service address, outside the addresses assigned to individual hosts.
-  vip = "192.168.1.43";
+  vip = inventory.lan.vips.caddy;
 
   inventory = import (inputs.self + /inventory/data.nix);
   pki = import (inputs.self + /modules/lib/pki.nix);
@@ -35,7 +35,7 @@
   };
   peer = caddyPeers.${hostName};
   peerIp = inventory.machines.${peer.peer}.ip;
-  isPrimary = hostName == "ilex";
+  vrrp = (import (inputs.self + /modules/lib/vrrp.nix) inventory.tags.caddy [150 100]).${hostName};
   cloudflareToken = config.clan.core.vars.generators.caddy-cloudflare.files.cloudflare.path;
   acmeTls = ''
     tls {
@@ -221,14 +221,8 @@ in {
             '';
           });
           HOST_IP = inventory.machines.${hostName}.ip;
-          VRRP_PRIORITY =
-            if isPrimary
-            then 150
-            else 100;
-          VRRP_STATE =
-            if isPrimary
-            then "MASTER"
-            else "BACKUP";
+          VRRP_PRIORITY = vrrp.priority;
+          VRRP_STATE = vrrp.state;
           VIRTUAL_IP = vip;
         };
         ExecStartPre = lib.getExe (pkgs.callPackage ./vrrp_config_gen.nix {});

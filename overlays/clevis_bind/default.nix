@@ -23,7 +23,7 @@ in
       text = template ./bind.sh {
         machinesJson = "${machinesJson}";
         tangHost = final.lib.escapeShellArg (builtins.head tangHosts);
-        tangUrl = final.lib.escapeShellArg "http://192.168.1.54:7654";
+        tangUrl = final.lib.escapeShellArg "http://${machineData.lan.vips.tang}:7654";
       };
     };
   }

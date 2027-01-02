@@ -4,6 +4,7 @@ SPDX-FileCopyrightText: 2026 Attila Oláh
 SPDX-License-Identifier: MIT OR Apache-2.0
 """
 
+import ipaddress
 import shutil
 from pathlib import Path
 
@@ -11,10 +12,80 @@ import pexpect
 import pytest
 from pexpect.popen_spawn import PopenSpawn
 
-EXTENSIONS = (
-    Path(__file__).resolve().parents[1]
-    / "modules/tags/acme/templates/intermediate_ca.ext"
-)
+from tests.test_service_dns import _nix_eval
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def lan_subnet() -> ipaddress.IPv4Network:
+    """Read the LAN subnet from inventory for certificate constraints and SANs.
+
+    Returns:
+        The inventory LAN subnet.
+    """
+    subnet = _nix_eval(
+        "--impure",
+        "--raw",
+        "--expr",
+        "(import ./inventory/data.nix).lan.subnet",
+    )
+    return ipaddress.IPv4Network(subnet)
+
+
+@pytest.fixture(scope="module")
+def extensions(
+    tmp_path_factory: pytest.TempPathFactory,
+    lan_subnet: ipaddress.IPv4Network,
+) -> Path:
+    """Render the same template as the explicit TPM signing command.
+
+    Returns:
+        The rendered OpenSSL extensions file.
+    """
+    nix = shutil.which("nix")
+    assert nix is not None
+    expression = """
+      let
+        inventory = import ./inventory/data.nix;
+        template = import ./modules/lib/template.nix;
+      in template ./modules/tags/acme/templates/intermediate_ca.ext {
+        lanNetwork = inventory.lan.address 0;
+      }
+    """
+    output = tmp_path_factory.mktemp("intermediate-extensions") / "intermediate_ca.ext"
+    bash = shutil.which("bash")
+    assert bash is not None
+    child = PopenSpawn(
+        [
+            bash,
+            "-c",
+            'output=$1; shift; exec "$@" > "$output"',
+            "nix-eval",
+            str(output),
+            nix,
+            "eval",
+            "--impure",
+            "--raw",
+            "--expr",
+            expression,
+        ],
+        cwd=str(ROOT),
+    )
+    child.expect(pexpect.EOF, timeout=120)
+    assert child.before is not None
+    assert child.proc.wait(timeout=10) == 0, child.before.decode()
+    assert output.read_text() == (
+        "basicConstraints = critical, CA:true, pathlen:0\n"
+        "keyUsage = critical, keyCertSign, cRLSign\n"
+        "extendedKeyUsage = serverAuth, clientAuth\n"
+        "subjectKeyIdentifier = hash\n"
+        "authorityKeyIdentifier = keyid:always,issuer\n"
+        "nameConstraints = critical, permitted;DNS:.node.dorn.haus, "
+        f"permitted;DNS:.svc, permitted;IP:{lan_subnet.network_address}/{lan_subnet.netmask}, "
+        "excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0\n"
+    )
+    return output
 
 
 def openssl(*args: str, check: bool = True) -> tuple[int, str]:
@@ -36,7 +107,7 @@ def openssl(*args: str, check: bool = True) -> tuple[int, str]:
 
 
 @pytest.fixture(scope="module")
-def ca(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def ca(tmp_path_factory: pytest.TempPathFactory, extensions: Path) -> Path:
     """Create a disposable root and an intermediate with the real constraints.
 
     Returns:
@@ -93,7 +164,7 @@ def ca(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "-days",
         "1",
         "-extfile",
-        str(EXTENSIONS),
+        str(extensions),
         "-out",
         str(path / "intermediate.crt"),
     )
@@ -115,8 +186,8 @@ def ca(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("DNS:other.dorn.haus", 2),
         ("DNS:node.dorn.haus", 2),
         ("DNS:svc.dorn.haus", 2),
-        ("IP:192.168.1.101", 0),
-        ("IP:192.168.2.1", 2),
+        ("IP:inside-lan", 0),
+        ("IP:outside-lan", 2),
         ("IP:2001:db8::1", 2),
     ],
 )
@@ -124,8 +195,16 @@ def test_intermediate_name_constraints(
     ca: Path,
     san: str,
     expected_status: int,
+    lan_subnet: ipaddress.IPv4Network,
 ) -> None:
     """Only the intended DNS subtrees and IPv4 subnet validate."""
+    if san == "IP:inside-lan":
+        san = f"IP:{lan_subnet.network_address + 1}"
+    elif san == "IP:outside-lan":
+        outside = ipaddress.IPv4Address(
+            int(lan_subnet.network_address) ^ lan_subnet.num_addresses,
+        )
+        san = f"IP:{outside}"
     request = ca / "leaf.csr"
     certificate = ca / "leaf.crt"
     openssl(

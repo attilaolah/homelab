@@ -13,7 +13,7 @@
   key = pki.cluster.ca.key;
   cagen = pki.cluster.ca.gen;
 
-  nodeDomain = "${machineData.nodeSubdomain}.${config.networking.domain}";
+  nodeDomain = "${machineData.node.subdomain}.${config.networking.domain}";
   acmeHosts = builtins.listToAttrs (map (machine: lib.nameValuePair machine machine) (machineData.tags.acme or []));
   lanHosts =
     lib.mapAttrs'
@@ -108,7 +108,7 @@ in {
           content = ''
             chain input {
               type filter hook input priority filter - 1; policy accept;
-              ip saddr 192.168.1.1 drop
+              ip saddr ${machineData.lan.router} drop
             }
           '';
         };

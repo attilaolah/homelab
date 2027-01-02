@@ -66,6 +66,15 @@ postgresql://<role>:<password>@iris.node.dorn.haus:5432,acer.node.dorn.haus:5432
 Applications connecting over mTLS need read access to `/run/pki/tls/tls.key` (add the service to `SupplementaryGroups = ["tls"]`).
 PostgreSQL still requires per-role `scram-sha-256` passwords, while both Patroni's REST API and etcd require separate `root`-only / `LoadCredential`-protected passwords.
 
+## LAN migration
+
+The inventory-derived `pg_hba` in `modules/tags/postgres/default.nix` is under `bootstrap.dcs`, which only initializes a new cluster.
+Deploying a changed inventory does not update `postgresql.pg_hba` in the existing Patroni DCS.
+Before moving addresses, inspect the live dynamic configuration with `patronictl show-config` in the authenticated root shell described above, and use `patronictl edit-config` to explicitly update `postgresql.pg_hba` in the DCS.
+Plan a temporary overlap for both old and new PostgreSQL replication `/32` addresses and client subnets as needed, preserve the existing rule ordering, TLS and authentication requirements, and coordinate the firewall changes separately.
+Confirm the DCS configuration and effective PostgreSQL access on both nodes, including replication and client connections, before removing old entries after the cutover.
+Coordinate the DCS change with etcd quorum, certificates, and reachable management access; see [LAN migration planning](../operations/hostnames.md#planning-a-lan-or-vip-migration).
+
 ## Planned switchover
 
 In a root shell on `iris` with the Patroni environment variables from [Verification](#verification) exported, move leadership to `acer` before maintenance on `iris`:

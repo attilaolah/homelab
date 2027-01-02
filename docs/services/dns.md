@@ -18,7 +18,10 @@ Bare hostnames and `*.node.dorn.haus` remain in each host's `/etc/hosts`; they a
 `0.postgres.svc` identifies `iris` and `1.postgres.svc` identifies `acer`; `postgres.svc` resolves to both, not necessarily the writable primary.
 `etcd.svc` resolves to the three etcd nodes, which also have numbered aliases.
 `caddy.svc` and `tang.svc` resolve to their existing VIPs; numbered aliases identify the corresponding nodes.
-`auth.svc`, `homepage.svc`, and `storage.svc` identify the Pocket ID, Homepage, and Garage hosts respectively.
+The LAN prefix and VIP suffixes are defined in `inventory/data.nix`; see [Hostnames](../operations/hostnames.md) before renumbering.
+`pocket-id.svc`, `homepage.svc`, and `garage.svc` identify the Pocket ID, Homepage, and Garage hosts respectively, using the inventory tag names with underscores replaced by hyphens.
+The order of each service's inventory tag list determines its numbered DNS records.
+Public names such as `auth.dorn.haus` and `storage.dorn.haus` remain separate from these internal service names.
 
 These names are DNS aliases only, not new service listeners or TLS identities.
 In particular, Caddy and Tang currently listen on their VIPs, not their numbered node addresses.

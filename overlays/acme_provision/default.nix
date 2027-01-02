@@ -28,7 +28,7 @@ in
         backupAccount = builtins.readFile ./backup_account.sh;
         issueCertificate = builtins.readFile ./issue_certificate.sh;
         machinesJson = "${machinesJson}";
-        nodeDomain = "${machineData.nodeSubdomain}.${domain}";
+        nodeDomain = "${machineData.node.subdomain}.${domain}";
         restoreAccount = builtins.readFile ./restore_account.sh;
         stepPath = pki.step.dir;
       };

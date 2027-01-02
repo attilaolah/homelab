@@ -14,7 +14,12 @@
     @ IN SOA 0.dns.svc. hostmaster.svc. ( 1 3600 600 86400 60 )
     @ IN NS 0.dns.svc.
     @ IN NS 1.dns.svc.
-    ${lib.concatMapStringsSep "\n" (record: lib.concatMapStringsSep "\n" (name: "${name}. IN A ${record.address}") record.names) records}
+    ${lib.concatMapStringsSep "\n"
+      (record:
+        lib.concatMapStringsSep "\n"
+        (name: "${name}. IN A ${record.address}")
+        record.names)
+      records}
   '';
   listen = config.homelab.lan.ip4;
 in {
@@ -41,7 +46,7 @@ in {
 
   # The resolver is available only on the LAN, not the public or Tailscale interfaces.
   networking.firewall.extraInputRules = ''
-    ip saddr 192.168.1.0/24 ip daddr ${listen} udp dport 53 accept
-    ip saddr 192.168.1.0/24 ip daddr ${listen} tcp dport 53 accept
+    ip saddr ${inventory.lan.subnet} ip daddr ${listen} udp dport 53 accept
+    ip saddr ${inventory.lan.subnet} ip daddr ${listen} tcp dport 53 accept
   '';
 }

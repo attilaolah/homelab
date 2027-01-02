@@ -54,7 +54,7 @@ in {
 
   # Only the trusted LAN can reach the TLS listener; all other sources are dropped.
   networking.firewall.extraInputRules = ''
-    ip saddr 192.168.1.0/24 tcp dport ${toString port} accept
+    ip saddr ${machineData.lan.subnet} tcp dport ${toString port} accept
     tcp dport ${toString port} drop
   '';
 
