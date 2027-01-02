@@ -19,7 +19,8 @@ Internal TLS uses a three-layer chain with no static certificate material under 
   `systemd-socket-proxyd` stops `step-ca` after 2 minutes of inactivity (see [ACME servers](acme_servers.md)).
 - **Uniform short-lived host leaves (all 10 nodes, including `acer` and `inga`):** Every machine runs Lego (`issue-tls-certificate.{service,timer}`) using TLS-ALPN-01 on `${LAN_IP}:443` (avoiding Caddy's `192.168.1.43:443` VIP) and fails over across both ACME servers.
   Leaves use **ECDSA P-384 (`ec384`)**, are valid for **8 days (`192h`)**, and refresh every **2 days** with 1 hour of jitter.
-  Leaves are SAN-only (empty `Subject`, `critical` `subjectAltName`), because `step-ca` runs with `forceCN = false`.
+  Leaves contain DNS SANs only (empty `Subject`, `critical` `subjectAltName`), because `step-ca` runs with `forceCN = false` and the client no longer requests an IP SAN.
+  The LAN IP remains the TLS-ALPN-01 listener address, not a certificate identifier.
   The TPM intermediates are never used directly as host/client certificates (see [ACME clients](acme_clients.md)).
 
 ## Runtime paths

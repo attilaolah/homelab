@@ -63,7 +63,6 @@ for acme_host in "${acme_hosts[@]}"; do
     --server "${acme_url}"
     --path "${ACME_STATE}"
     --domains "${ACME_COMMON_NAME}"
-    --domains "${ACME_LAN_IP}"
     --key-type ec384
     --tls
     --tls.address "${ACME_LAN_IP}:443"

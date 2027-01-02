@@ -36,8 +36,10 @@ Do not add a machine directly to `acme_client` before provisioning both accounts
    clan machines update <machine> --build-host localhost
    ```
 
-4. Verify the issued ECDSA P-384 leaf certificate (SAN-only, so `subject=` is empty):
+4. Verify the issued ECDSA P-384 leaf certificate has only the expected DNS SANs and no IP SAN (`subject=` is empty):
 
    ```sh
    clan ssh <machine> -c bash -c 'openssl x509 -in /run/pki/tls/tls.crt -noout -subject -issuer -dates -ext subjectAltName'
    ```
+
+   TLS-ALPN-01 still listens on the machine's LAN IP at port `443`; that address is not requested as a certificate identifier.
