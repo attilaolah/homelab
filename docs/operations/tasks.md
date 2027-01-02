@@ -24,6 +24,8 @@ Pass machine names after `--` for any machine task, for example `task update:reb
 All selected names are validated before any builds or updates; unknown names fail without touching any hosts.
 The shortcut applies only when `update` or `update:reboot` is the first argument and every following argument is a host name.
 In this form all trailing names are hosts, even if they match task names; flags, variable assignments and multiple tasks cannot be mixed with hosts.
+Variable assignments without hosts, such as `task update FOO=bar`, retain their usual Task behavior.
+The shortcut rejects `CLI_ARGS` assignments because they bypass host argument validation; use `--` to pass hosts instead.
 For other Task flags or multiple tasks, put a flag before the task names (for example `task --silent update ping`), and use `--` to pass host names.
 `task ping` checks every selected host even if one fails, and exits nonzero if any host is unreachable.
 On Linux the task supplies `ping`; on macOS it uses the system `ping`.

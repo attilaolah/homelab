@@ -156,6 +156,74 @@ def test_reboot_shortcut_updates_only_selected_host(task_env: dict[str, str]) ->
     ]
 
 
+@pytest.mark.parametrize("task_name", ["update", "update:reboot"])
+def test_assignment_only_invocations_are_forwarded(
+    task_env: dict[str, str],
+    task_name: str,
+) -> None:
+    """Task variable assignments without hosts retain their original meaning."""
+    status, output = _run(task_env, task_name, "FOO=bar", "BAR=baz")
+    assert status == 0, output
+    assert _commands(task_env) == [
+        *(f"machines build --no-link {machine}" for machine in MACHINES),
+        *(f"machines update {machine} --build-host localhost" for machine in MACHINES),
+    ]
+
+
+@pytest.mark.parametrize("args", [("rosa", "FOO=bar"), ("FOO=bar", "rosa")])
+def test_assignments_cannot_be_mixed_with_hosts(
+    task_env: dict[str, str],
+    args: tuple[str, ...],
+) -> None:
+    """Reject mixed assignment and host arguments before any builds."""
+    status, output = _run(task_env, "update", *args)
+    assert status != 0
+    assert "Invalid machine name" in output
+    assert _commands(task_env) == []
+
+
+def test_assignment_value_is_not_executed(
+    task_env: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """Shell syntax in an unrelated Task variable stays literal."""
+    marker = tmp_path / "marker"
+    status, output = _run(task_env, "update", f"FOO=$(touch {marker})")
+    assert status == 0, output
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("task_name", ["update", "update:reboot"])
+@pytest.mark.parametrize("variable", ["CLI_ARGS", "ARGS"])
+def test_assignment_cannot_override_host_arguments(
+    task_env: dict[str, str],
+    tmp_path: Path,
+    task_name: str,
+    variable: str,
+) -> None:
+    """Assignments must not inject shell code into Task's host arguments."""
+    marker = tmp_path / "marker"
+    status, output = _run(task_env, task_name, f"{variable}=$(touch {marker})")
+    if variable == "CLI_ARGS":
+        assert status != 0, output
+        assert _commands(task_env) == []
+    else:
+        assert status == 0, output
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("args", [("CLI_ARGS=rosa",), ("rosa", "CLI_ARGS=unknown")])
+def test_cli_args_assignment_cannot_bypass_selection(
+    task_env: dict[str, str],
+    args: tuple[str, ...],
+) -> None:
+    """Do not let a variable masquerade as a validated host selection."""
+    status, output = _run(task_env, "update", *args)
+    assert status != 0
+    assert "CLI_ARGS assignment is not allowed" in output
+    assert _commands(task_env) == []
+
+
 def test_ambiguous_mixed_tasks_fail_safely(task_env: dict[str, str]) -> None:
     """A task name following an update is treated as a host and validated."""
     status, output = _run(task_env, "update", "rosa", "ping")
