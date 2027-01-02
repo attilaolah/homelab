@@ -32,6 +32,8 @@ SCRIPT = (
         ),
         ("activating", "--no-block restart pocket-id.service\n"),
         ("deactivating", ""),
+        ("unknown", ""),
+        ("", ""),
     ],
 )
 def test_restart_after_certificate(tmp_path: Path, state: str, expected: str) -> None:

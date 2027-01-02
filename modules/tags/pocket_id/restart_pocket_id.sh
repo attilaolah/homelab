@@ -11,4 +11,5 @@ case "$state" in
     systemctl reset-failed pocket-id.service
     exec systemctl --no-block start pocket-id.service
     ;;
+  *) : ;; # Leave other states unchanged.
 esac

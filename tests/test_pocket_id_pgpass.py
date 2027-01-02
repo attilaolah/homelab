@@ -40,7 +40,10 @@ def test_pgpass_is_private_and_current(tmp_path: Path) -> None:
     assert output.read_text().endswith("cd" * 32 + "\n")
 
 
-@pytest.mark.parametrize("password", ["invalid", "", "ab" * 31, "ab" * 32 + ":"])
+@pytest.mark.parametrize(
+    "password",
+    ["invalid", "", "ab" * 31, "ab" * 32 + "a", "ab" * 32 + ":", "AB" * 32],
+)
 def test_invalid_password_fails(tmp_path: Path, password: str) -> None:
     """Reject missing and malformed secrets without producing a passfile."""
     (tmp_path / "postgres-password").write_text(password)
