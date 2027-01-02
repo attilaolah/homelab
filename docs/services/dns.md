@@ -16,6 +16,7 @@ Bare hostnames and `*.node.dorn.haus` remain in each host's `/etc/hosts`; they a
 
 `0.acme.svc` identifies `acer` and `1.acme.svc` identifies `inga`; `acme.svc` resolves to both.
 `0.postgres.svc` identifies `iris` and `1.postgres.svc` identifies `acer`; `postgres.svc` resolves to both, not necessarily the writable primary.
+The PostgreSQL writer VIP is not published in DNS until its TLS identity and failover have been validated; see [PostgreSQL operations](postgres_operations.md).
 `etcd.svc` resolves to the three etcd nodes, which also have numbered aliases.
 `caddy.svc` and `tang.svc` resolve to their existing VIPs; numbered aliases identify the corresponding nodes.
 The LAN prefix and VIP suffixes are defined in `inventory/data.nix`; see [Hostnames](../operations/hostnames.md) before renumbering.

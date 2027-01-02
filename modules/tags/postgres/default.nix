@@ -21,6 +21,14 @@
 
   etcdHosts = machineData.tags.etcd or [];
   postgresHosts = machineData.tags.postgres or [];
+  postgresPeers = builtins.filter (machine: machine != hostName) postgresHosts;
+  peerIps = map (machine: machineData.machines.${machine}.ip) postgresPeers;
+  lanInterfaces = {
+    iris = "eno1";
+    acer = "enp0s20f0u3";
+  };
+  lanInterface = lanInterfaces.${hostName} or "";
+  vip = machineData.lan.vips.postgres;
   nodeDomain = config.homelab.node.domain;
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   pgVars = config.clan.core.vars.generators.postgres.files;
@@ -32,6 +40,47 @@
     if hostName == "iris"
     then 100
     else 50;
+
+  vipHealth = pkgs.writeShellApplication {
+    name = "postgres-vip-health";
+    runtimeInputs = [pkgs.curl];
+    text = ''
+      status=$(curl --silent --show-error --noproxy '*' --connect-timeout 1 --max-time 2 --resolve ${lib.escapeShellArg "${config.homelab.node.fqdn}:${toString restApiPort}:${config.homelab.lan.ip4}"} --cacert ${lib.escapeShellArg caFile.path} --cert ${lib.escapeShellArg pki.tls.crt} --key ${lib.escapeShellArg pki.tls.key} --output /dev/null --write-out '%{http_code}' ${lib.escapeShellArg "https://${config.homelab.node.fqdn}:${toString restApiPort}/primary"})
+      test "$status" = 200
+    '';
+  };
+  vipConfig = ''
+    global_defs {
+      enable_script_security
+      script_user root
+    }
+    vrrp_script postgres_primary {
+      script "${lib.getExe vipHealth}"
+      interval 2
+      timeout 3
+      fall 1
+      rise 1
+      weight 0
+      init_fail
+    }
+    vrrp_instance POSTGRES {
+      state BACKUP
+      interface ${lanInterface}
+      virtual_router_id 32
+      priority ${toString failoverPriority}
+      advert_int 1
+      unicast_src_ip ${config.homelab.lan.ip4}
+      unicast_peer {
+        ${lib.concatStringsSep "\n    " peerIps}
+      }
+      virtual_ipaddress {
+        ${vip}/24 dev ${lanInterface}
+      }
+      track_script {
+        postgres_primary
+      }
+    }
+  '';
 in {
   assertions = [
     {
@@ -49,6 +98,14 @@ in {
     {
       assertion = etcdHosts != [];
       message = "The postgres tag requires at least one host tagged with etcd.";
+    }
+    {
+      assertion = builtins.length postgresHosts == 2;
+      message = "The PostgreSQL VIP requires exactly two postgres hosts.";
+    }
+    {
+      assertion = builtins.all (machine: builtins.hasAttr machine lanInterfaces) postgresHosts;
+      message = "The PostgreSQL VIP requires an explicit LAN interface mapping for every postgres host.";
     }
   ];
 
@@ -97,7 +154,12 @@ in {
     postgresHosts
     + ''
       tcp dport ${toString restApiPort} drop
+    ''
+    + ''
+      iifname "${lanInterface}" ip saddr { ${lib.concatStringsSep ", " peerIps} } ip protocol 112 accept
     '';
+
+  environment.etc."postgres-vip/keepalived.conf".text = vipConfig;
 
   services.patroni = {
     enable = true;
@@ -267,6 +329,23 @@ in {
               test -c ${lib.escapeShellArg watchdogDevice}
             '';
           });
+        };
+      };
+
+      postgres-vip = {
+        description = "Patroni primary PostgreSQL virtual IP";
+        after = ["network-online.target" "patroni.service"];
+        wants = ["network-online.target"];
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          Type = "simple";
+          RuntimeDirectory = "postgres-vip";
+          RuntimeDirectoryMode = "0750";
+          # Refuse to start if keepalived rejects (and would disable) the health script.
+          ExecStartPre = "${lib.getExe pkgs.keepalived} --config-test --use-file /etc/postgres-vip/keepalived.conf";
+          ExecStart = "${lib.getExe pkgs.keepalived} --vrrp --dont-fork --use-file /etc/postgres-vip/keepalived.conf --pid /run/postgres-vip/keepalived.pid --vrrp_pid /run/postgres-vip/vrrp.pid";
+          Restart = "on-failure";
+          RestartSec = "5s";
         };
       };
 

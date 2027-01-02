@@ -30,6 +30,9 @@ This page describes the architecture; rollout, verification, client connections 
 - **Cert rotation:** `issue-tls-certificate.service` triggers `systemctl --no-block try-reload-or-restart patroni.service` (`SIGHUP`), reloading both Patroni's REST API TLS and PostgreSQL's SSL configuration with zero dropped connections.
 - **Watchdog:** `patroni-watchdog.service` loads `softdog` after hardware udev probing settles so systemd keeps exclusive ownership of the hardware watchdog (`/dev/watchdog0`, `iTCO_wdt`) while Patroni gets a dedicated software watchdog at `/dev/watchdog_patroni` (`0600 patroni:patroni`).
   Patroni runs with `watchdog.mode = "required"` (`safety_margin = 5`, 25s timeout vs 30s leader TTL) to fence a hung leader before failover.
+- **Writer VIP:** the enabled `postgres-vip.service` uses VRID 32 and a local mTLS Patroni `/primary` check, starting in BACKUP and faulting until the check succeeds; Tang's keepalived instance remains separate.
+  VIP polling does not provide fencing, and the required Patroni watchdog does not prove zero overlap or instant address removal during process hangs or partitions.
+  The VIP has no shared TLS identity yet and is not published in DNS; see [PostgreSQL operations](postgres_operations.md) before deployment or use.
 
 ## Troubleshooting
 

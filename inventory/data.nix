@@ -4,6 +4,8 @@ import ./lib.nix {
     lan = "192.168.1";
     vips = {
       caddy = 43;
+      # Reserve outside DHCP and verify no LAN collision before deployment.
+      postgres = 32;
       tang = 54;
     };
   };

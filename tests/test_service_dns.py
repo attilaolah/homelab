@@ -115,8 +115,12 @@ def test_inventory_exported_values(inventory: dict) -> None:
         "sampleAddress": "192.168.1.200",
         "rootKeys": ["ids", "internal", "lan", "machines", "node", "tags"],
         "lanKeys": ["address", "prefix", "router", "subnet", "vipSuffixes", "vips"],
-        "vipSuffixes": {"caddy": 43, "tang": 54},
-        "vips": {"caddy": "192.168.1.43", "tang": "192.168.1.54"},
+        "vipSuffixes": {"caddy": 43, "postgres": 32, "tang": 54},
+        "vips": {
+            "caddy": "192.168.1.43",
+            "postgres": "192.168.1.32",
+            "tang": "192.168.1.54",
+        },
         "machines": {
             name: {
                 "ip": f"192.168.1.{suffix}",
@@ -270,6 +274,7 @@ def test_lan_prefix_and_vip_registry(inventory: dict) -> None:
     }
     assert entries["caddy.svc"] == result["vips"]["caddy"]
     assert entries["tang.svc"] == result["vips"]["tang"]
+    assert entries["postgres.svc"] != result["vips"]["postgres"]
 
 
 def test_lan_runtime_configuration() -> None:
@@ -301,6 +306,52 @@ def test_lan_runtime_configuration() -> None:
     for tag in ("tang", "caddy"):
         assert f'VIRTUAL_IP="{result["vips"][tag]}"' in result[f"{tag}Env"]
     assert f"bind {result['vips']['caddy']}" in result["caddy"]
+
+
+def test_postgres_vip_configuration() -> None:
+    """Both peers begin as backups and require a successful primary probe."""
+    expression = """
+      let
+        inventory = import ./inventory/data.nix;
+        flake = builtins.getFlake (toString ./.);
+      in builtins.listToAttrs (map (name:
+        let c = flake.nixosConfigurations.${name}.config;
+        in { inherit name; value = {
+          start = c.systemd.services.postgres-vip.serviceConfig.ExecStart;
+          preStart = c.systemd.services.postgres-vip.serviceConfig.ExecStartPre;
+          wantedBy = c.systemd.services.postgres-vip.wantedBy;
+          rules = c.networking.firewall.extraInputRules;
+          tang = c.systemd.services.keepalived.serviceConfig.ExecStart;
+          config = c.environment.etc."postgres-vip/keepalived.conf".text;
+        }; }) inventory.tags.postgres)
+    """
+    hosts = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
+    for host, peer, interface in (
+        ("iris", "192.168.1.122", "eno1"),
+        ("acer", "192.168.1.101", "enp0s20f0u3"),
+    ):
+        service = hosts[host]
+        conf = service["config"]
+        assert "state BACKUP" in conf
+        assert service["wantedBy"] == ["multi-user.target"]
+        assert "enable_script_security" in conf
+        assert "script_user root" in conf
+        assert "init_fail" in conf
+        assert "weight 0" in conf
+        assert "virtual_router_id 32" in conf
+        assert "192.168.1.32/24" in conf
+        assert f"interface {interface}" in conf
+        assert peer in conf
+        assert (
+            f'iifname "{interface}" ip saddr {{ {peer} }} ip protocol 112 accept'
+            in service["rules"]
+        )
+        assert "/run/postgres-vip/keepalived.pid" in service["start"]
+        assert (
+            "--config-test --use-file /etc/postgres-vip/keepalived.conf"
+            in service["preStart"]
+        )
+        assert "/run/keepalived/keepalived.conf" in service["tang"]
 
 
 def test_dns_firewall_rules() -> None:
