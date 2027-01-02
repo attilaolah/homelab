@@ -1,5 +1,23 @@
+#:schema https://www.schemastore.org/prek.json
+
 [[repos]]
 repo = "local"
+
+[[repos.hooks]]
+id = "ruff"
+name = "ruff check"
+entry = "ruff check --"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "ruff format"
+entry = "ruff format --"
+language = "system"
+types = ["python"]
+stages = ["pre-commit"]
 
 [[repos.hooks]]
 id = "ty-check"
@@ -46,3 +64,94 @@ name = "disallow classical age public keys"
 entry = '\bage1(?!pq1)[a-z0-9]{20,}\b'
 language = "pygrep"
 types = ["text"]
+
+[[repos.hooks]]
+id = "no-subprocess-import-suppression"
+name = "disallow subprocess import suppression"
+entry = 'suspicious[-]subprocess-import'
+language = "pygrep"
+types = ["text"]
+
+[[repos.hooks]]
+id = "alejandra"
+name = "alejandra"
+entry = "alejandra -q --"
+language = "system"
+files = '\.nix$'
+exclude = '^(sops/|machines/[^/]+/facter\.json$)'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "shellcheck"
+name = "shellcheck"
+entry = "shellcheck --shell=bash --"
+language = "system"
+types_or = ["shell"]
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "zizmor"
+name = "zizmor"
+entry = "zizmor --no-progress"
+language = "system"
+types = ["yaml"]
+files = '(^|/)(\.github/(workflows/[^/]+|dependabot)\.ya?ml|action\.ya?ml|\.pre-commit-(config|hooks)\.ya?ml)$'
+require_serial = true
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "yamlfmt"
+name = "yamlfmt"
+entry = "yamlfmt -conf .yamlfmt.yaml"
+language = "system"
+types = ["yaml"]
+exclude = '^(sops/|machines/[^/]+/facter\.json$)'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "yamllint"
+name = "yamllint"
+entry = "yamllint -c yaml_lint.yaml"
+language = "system"
+types = ["yaml"]
+exclude = '^(sops/|machines/[^/]+/facter\.json$)'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "prettier"
+name = "prettier"
+# The upstream wrapper discovers Node plugins, none of which are used here.
+entry = "prettier --write --ignore-unknown --experimental-cli --no-cache --"
+language = "system"
+types = ["text"]
+exclude = '(?i)(\.ya?ml$|^sops/|^machines/[^/]+/facter\.json$)'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "markdownlint-cli2"
+name = "markdownlint-cli2"
+entry = "markdownlint-cli2 --fix --"
+language = "system"
+files = '\.md$'
+exclude = '^(sops/|machines/[^/]+/facter\.json$)'
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lychee"
+name = "check local Markdown links and anchors"
+entry = "lychee --offline --include-fragments --no-ignore --no-progress -- README.md AGENTS.md 'docs/**/*.md'"
+language = "system"
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]
+
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "deny-filename-pattern"
+name = "filenames contain no dashes"
+args = ["--", "-"]
+exclude = '^(vars|sops)/|^LICENSE-|^sonar-project\.properties$'
+types = []
+stages = ["pre-commit"]

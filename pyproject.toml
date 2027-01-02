@@ -43,7 +43,7 @@ addopts = [
     "--cov-fail-under=100",
 ]
 pythonpath = ["."]
-testpaths = ["overlays"]
+testpaths = ["overlays", "tests"]
 
 [tool.coverage.run]
 branch = true

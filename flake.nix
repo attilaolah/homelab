@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs";
     nixpkgs-patcher.url = "github:gepbird/nixpkgs-patcher";
 
     acme-eab = {
@@ -10,6 +10,17 @@
     clan-core = {
       url = "https://git.clan.lol/clan/clan-core/archive/main.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # ruff: 0.17.6 -> 0.17.7
+    nixpkgs-patch-pr-601344 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/601344.patch?full_index=1";
+      flake = false;
+    };
+    # ruff: 0.17.7 -> 0.17.8
+    nixpkgs-patch-pr-608285 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/608285.patch?full_index=1";
+      flake = false;
     };
   };
 
@@ -34,6 +45,7 @@
       (import ./overlays/tang_seal {inherit clan-core machineData;})
       (import ./overlays/tpm_tls_sign {inherit clan-core intermediateCaExt machineData;})
       (import ./overlays/unlock_host {inherit clan-core machineData;})
+      (import ./overlays/update_machines {inherit clan-core machineData;})
     ];
 
     forAllSystems = nixpkgs.lib.genAttrs [
@@ -71,6 +83,7 @@
           inherit
             (pkgs)
             unlock-host
+            update-machines
             ;
         }
         // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -93,9 +106,20 @@
         ciPackages =
           [(pythonFor pkgs)]
           ++ (with pkgs; [
+            alejandra
+            go-task
+            jq
+            lychee
+            markdownlint-cli2
+            prek
+            prettier
             pyright
             ruff
+            shellcheck
             ty
+            yamlfmt
+            yamllint
+            zizmor
           ]);
       in {
         ci = pkgs.mkShell {
@@ -103,19 +127,20 @@
         };
 
         default = pkgs.mkShell {
-          env.SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+          env = {
+            SOPS_GPG_EXEC = nixpkgs.lib.getExe pkgs.gnupg_25_experimental;
+            UNLOCK_HOST = nixpkgs.lib.getExe pkgs.unlock-host;
+            UPDATE_MACHINES = nixpkgs.lib.getExe pkgs.update-machines;
+          };
 
           packages =
             [clan-core.packages.${system}.clan-cli]
             ++ ciPackages
             ++ (with pkgs; [
               gnupg_25_experimental
-              prek
-
-              # 1st party (overlays)
-              unlock-host
             ])
             ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
+              # 1st party (overlays)
               acme-provision
               boot-ram-installer
               clevis-bind

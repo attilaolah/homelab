@@ -1,0 +1,32 @@
+---
+name: Prek checks
+
+on:
+  push:
+    branches:
+    - main
+  pull_request:
+    branches:
+    - "**"
+
+permissions:
+  contents: read
+
+jobs:
+  prek:
+    runs-on: ubuntu-26.04
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Install Nix
+      uses: DeterminateSystems/nix-installer-action@v23
+
+    - name: Enable Magic Nix Cache
+      uses: DeterminateSystems/magic-nix-cache-action@v15
+
+    - name: Run prek
+      run: nix develop path:.#ci --command prek run --all-files
