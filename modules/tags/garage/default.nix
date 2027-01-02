@@ -63,10 +63,10 @@ in {
   services.garage = {
     enable = true;
     package = pkgs.garage_2;
-    # The service reads private systemd credentials; the root CLI uses Clan's files.
+    # The service reads private runtime copies; the root CLI uses Clan's files.
     extraEnvironment = {
-      GARAGE_RPC_SECRET_FILE = "/run/credentials/garage.service/rpc-secret";
-      GARAGE_ADMIN_TOKEN_FILE = "/run/credentials/garage.service/admin-token";
+      GARAGE_RPC_SECRET_FILE = "/run/garage-secrets/rpc-secret";
+      GARAGE_ADMIN_TOKEN_FILE = "/run/garage-secrets/admin-token";
     };
     settings = {
       replication_factor = 1;
@@ -87,10 +87,22 @@ in {
   };
 
   systemd.services = {
-    garage.serviceConfig.LoadCredential = [
-      "rpc-secret:${secrets.rpc-secret.path}"
-      "admin-token:${secrets.admin-token.path}"
-    ];
+    garage = {
+      serviceConfig = {
+        LoadCredential = [
+          "rpc-secret:${secrets.rpc-secret.path}"
+          "admin-token:${secrets.admin-token.path}"
+        ];
+        RuntimeDirectory = "garage-secrets";
+        RuntimeDirectoryMode = "0700";
+      };
+      # systemd credentials may use ACLs that make their mode appear group-readable,
+      # which Garage rejects. Copy them as the service user into its private directory.
+      preStart = ''
+        install -m 0600 "$CREDENTIALS_DIRECTORY/rpc-secret" "$RUNTIME_DIRECTORY/rpc-secret"
+        install -m 0600 "$CREDENTIALS_DIRECTORY/admin-token" "$RUNTIME_DIRECTORY/admin-token"
+      '';
+    };
     garage-tls = {
       description = "mTLS terminator for Garage S3";
       wantedBy = ["multi-user.target"];

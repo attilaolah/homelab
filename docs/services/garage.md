@@ -21,6 +21,8 @@ Metadata and objects use `/var/lib/garage` on sida's LUKS-encrypted root filesys
 Before deploying, ensure the new module files are tracked by Git so the flake includes them, then generate and deploy Clan vars through the normal rollout process.
 The per-node RPC secret and admin token are encrypted Clan secrets, not Nix store values; before generation, local evaluation can show `/no-such-path` as a placeholder.
 Do not regenerate them casually: preserve the RPC secret and protect the full-access admin token.
+Systemd loads the secrets into private credentials and the service copies them into its private runtime directory with mode `0600` before starting Garage.
+Garage's permission check remains enabled, and the root CLI reads the original Clan secret paths from its configuration rather than the service's runtime copies.
 After the service has started, initialize a **new** empty cluster once on sida as root:
 
 ```sh
