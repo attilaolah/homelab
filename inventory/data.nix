@@ -1,10 +1,11 @@
 import ./lib.nix {
-  # The internal network uses the same first two octets with a different third octet.
-  networkPrefix = "192.168";
-  lanNumber = 1;
-  vipSuffixes = {
-    caddy = 43;
-    tang = 54;
+  network = {
+    # The internal network uses the same first two octets with a third octet of 0.
+    lan = "192.168.1";
+    vips = {
+      caddy = 43;
+      tang = 54;
+    };
   };
   # ALL machines need to be registered here.
   # Numbers are used to build the network suffix, i.e. 8 -> 192.168.1.8.

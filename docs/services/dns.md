@@ -38,8 +38,8 @@ Updating either DNS host also changes its own resolver configuration, so there i
 
 ```sh
 task build -- unio aria
-clan machines update unio
-clan machines update aria
+clan machines update unio --build-host localhost
+clan machines update aria --build-host localhost
 ```
 
 Verify both servers directly before rolling out the remaining machines using the usual update procedure.
@@ -52,7 +52,7 @@ Do not stop both resolvers while clients still depend on them.
 
 ## Verification
 
-Query both DNS servers directly, then use the host resolver:
+Install `dig` on the test client, then query both DNS servers directly and use the host resolver:
 
 ```sh
 dig @192.168.1.117 dns.svc
@@ -65,7 +65,8 @@ resolvectl status
 
 The combined answers should contain both addresses, the unknown `.svc` query should return NXDOMAIN, and `example.com` should return REFUSED.
 Repeat the direct queries over TCP with `dig +tcp`.
-For a failover check, temporarily block access to one resolver from a test client, verify a `.svc` and an external query, then restore access and repeat for the other resolver.
+For a failover check, temporarily block access to one resolver from a test client, flush its resolver cache with `resolvectl flush-caches`, and verify a fresh `.svc` query and an external query.
+Restore access and repeat the block, cache flush, and queries for the other resolver.
 With both blocked and no competing equal or more-specific `.svc` routes, confirm a unique unknown `.svc` lookup fails without reaching any public or Tailscale resolver, while an external query still succeeds.
 Avoid blocking both in production.
 

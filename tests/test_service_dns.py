@@ -141,9 +141,7 @@ def test_inventory_library_internal_hosts_and_order() -> None:
     """Derive addresses and ordered tags from independent declarations."""
     expression = """
       let inventory = import ./inventory/lib.nix {
-        networkPrefix = "10.23";
-        lanNumber = 7;
-        vipSuffixes = { service = 42; };
+        network = { lan = "10.23.7"; vips = { service = 42; }; };
         ids = { alpha = 11; beta = 12; };
         tags = { z = [ "beta" "alpha" ]; a = [ "alpha" ]; };
         node.subdomain = "hosts";
@@ -171,6 +169,48 @@ def test_inventory_library_internal_hosts_and_order() -> None:
         "vips": {"service": "10.23.7.42"},
         "sampleAddress": "10.23.7.99",
     }
+
+
+@pytest.mark.parametrize("prefix", ["0.0.0", "255.255.255", "1.10.100"])
+def test_inventory_accepts_valid_lan_prefix(prefix: str) -> None:
+    """Accept IPv4 octet boundaries while deriving the internal network."""
+    expression = f"""
+      let inventory = import ./inventory/lib.nix {{
+        network = {{ lan = {json.dumps(prefix)}; vips = {{}}; }};
+        ids = {{ alpha = 11; beta = 12; }};
+        tags = {{}};
+        node = {{}};
+        internal = [ "alpha" ];
+      }};
+      in {{
+        inherit (inventory.lan) prefix;
+        inherit (inventory) machines;
+      }}
+    """
+    result = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
+    assert result["prefix"] == prefix
+    assert result["machines"]["alpha"]["ip"] == f"{prefix.rsplit('.', 1)[0]}.0.11"
+    assert result["machines"]["beta"]["ip"] == f"{prefix}.12"
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["10.23", "10.23.7.1", "10.23.256", "256.23.7", "10.023.7", "10.x.7", ""],
+)
+def test_inventory_rejects_invalid_lan_prefix(prefix: str) -> None:
+    """Reject malformed or noncanonical IPv4 LAN prefixes at import time."""
+    expression = f"""
+      builtins.tryEval (import ./inventory/lib.nix {{
+        network = {{ lan = {json.dumps(prefix)}; vips = {{}}; }};
+        ids = {{}};
+        tags = {{}};
+        node = {{}};
+        internal = [];
+      }})
+    """
+    assert not json.loads(_nix_eval("--impure", "--json", "--expr", expression))[
+        "success"
+    ]
 
 
 def test_inventory_records(records: dict[str, set[str]], inventory: dict) -> None:
@@ -207,18 +247,13 @@ def test_inventory_records(records: dict[str, set[str]], inventory: dict) -> Non
 
 def test_lan_prefix_and_vip_registry(inventory: dict) -> None:
     """A changed prefix propagates through node, router, subnet and VIP records."""
-    expression = r"""
+    expression = """
       let
         current = import ./inventory/data.nix;
-        networkPrefix = builtins.elemAt (builtins.match "([0-9]+\\.[0-9]+)\\.[0-9]+" current.lan.prefix) 0;
-        replacement = if networkPrefix == "10.20" then "10.21" else "10.20";
-        lanNumber = builtins.fromJSON (builtins.elemAt
-          (builtins.match "[0-9]+\\.[0-9]+\\.([0-9]+)" current.lan.prefix) 0);
+        replacement = if current.lan.prefix == "10.20.7" then "10.21.8" else "10.20.7";
         inventory = import ./inventory/lib.nix {
-          networkPrefix = replacement;
-          inherit lanNumber;
+          network = { lan = replacement; vips = current.lan.vipSuffixes; };
           inherit (current) ids tags node internal;
-          inherit (current.lan) vipSuffixes;
         };
       in {
         inherit replacement;
@@ -228,7 +263,7 @@ def test_lan_prefix_and_vip_registry(inventory: dict) -> None:
       }
     """
     result = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
-    prefix = f"{result['replacement']}.{inventory['prefix'].split('.')[-1]}"
+    prefix = result["replacement"]
     assert result["prefix"] == prefix
     assert result["prefix"] != inventory["prefix"]
     assert result["router"] == f"{prefix}.1"
@@ -276,6 +311,34 @@ def test_lan_runtime_configuration() -> None:
     for tag in ("tang", "caddy"):
         assert f'VIRTUAL_IP="{result["vips"][tag]}"' in result[f"{tag}Env"]
     assert f"bind {result['vips']['caddy']}" in result["caddy"]
+
+
+def test_dns_firewall_rules() -> None:
+    """DNS servers accept UDP and TCP port 53 only from the LAN to their LAN IP."""
+    expression = """
+      let
+        inventory = import ./inventory/data.nix;
+        flake = builtins.getFlake (toString ./.);
+      in {
+        inherit (inventory.lan) subnet;
+        servers = builtins.listToAttrs (map (machine:
+          let config = flake.nixosConfigurations.${machine}.config;
+          in {
+            name = machine;
+            value = {
+              listen = config.homelab.lan.ip4;
+              rules = config.networking.firewall.extraInputRules;
+            };
+          }) inventory.tags.dns);
+      }
+    """
+    evaluated = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
+    for server in evaluated["servers"].values():
+        rules = [line for line in server["rules"].splitlines() if "dport 53" in line]
+        assert rules == [
+            f"ip saddr {evaluated['subnet']} ip daddr {server['listen']} {protocol} dport 53 accept"
+            for protocol in ("udp", "tcp")
+        ]
 
 
 def test_records_follow_inventory_tag_order() -> None:
@@ -477,12 +540,16 @@ def dns_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
       let
         flake = builtins.getFlake (toString ./.);
         coredns = flake.nixosConfigurations.unio.config.services.coredns;
+        package = flake.inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.coredns;
       in {
         corefile = coredns.config;
         listen = flake.nixosConfigurations.unio.config.homelab.lan.ip4;
-        derivations = builtins.attrNames (builtins.getContext coredns.config);
-        package = coredns.package.outPath;
-        packageDerivation = coredns.package.drvPath;
+        zone = import ./modules/tags/dns/zone.nix {
+          lib = flake.inputs.nixpkgs.lib;
+          inventory = import ./inventory/data.nix;
+        };
+        package = package.outPath;
+        packageDerivation = package.drvPath;
       }
     """
     evaluated = json.loads(_nix_eval("--impure", "--json", "--expr", expression))
@@ -492,16 +559,18 @@ def dns_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
     assert zone is not None
     nix_store = shutil.which("nix-store")
     assert nix_store is not None
-    # Evaluating a raw output path does not register its derivation for building.
-    # Realize the derivations retained in the Corefile's Nix string context instead.
+    # Realize only the native executable; the generated zone is written locally.
     child = PopenSpawn(
-        [nix_store, "-r", *evaluated["derivations"], evaluated["packageDerivation"]],
+        [nix_store, "-r", evaluated["packageDerivation"]],
         cwd=str(ROOT),
     )
     child.expect(pexpect.EOF, timeout=120)
     assert child.before is not None
     assert child.proc.wait(timeout=10) == 0, child.before.decode()
-    assert Path(zone.group(1)).is_file()
+    directory = tmp_path_factory.mktemp("coredns")
+    zone_path = directory / "service-dns.zone"
+    zone_path.write_text(evaluated["zone"])
+    corefile = corefile.replace(zone.group(1), str(zone_path))
 
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     probe.bind(("127.0.0.1", 0))
@@ -513,7 +582,7 @@ def dns_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
         f"bind {evaluated['listen']}",
         "bind 127.0.0.1",
     )
-    config = tmp_path_factory.mktemp("coredns") / "Corefile"
+    config = directory / "Corefile"
     config.write_text(corefile)
     process = PopenSpawn([f"{package}/bin/coredns", "-conf", str(config)])
     try:
