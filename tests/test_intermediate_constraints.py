@@ -8,11 +8,10 @@ import ipaddress
 import shutil
 from pathlib import Path
 
-import pexpect
 import pytest
 from pexpect.popen_spawn import PopenSpawn
 
-from tests.test_service_dns import _nix_eval
+from tests.test_process_support import nix_eval, wait_for_child
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,7 +23,7 @@ def lan_subnet() -> ipaddress.IPv4Network:
     Returns:
         The inventory LAN subnet.
     """
-    subnet = _nix_eval(
+    subnet = nix_eval(
         "--impure",
         "--raw",
         "--expr",
@@ -72,9 +71,9 @@ def extensions(
         ],
         cwd=str(ROOT),
     )
-    child.expect(pexpect.EOF, timeout=120)
+    status = wait_for_child(child, timeout=120, wait_timeout=10)
     assert child.before is not None
-    assert child.proc.wait(timeout=10) == 0, child.before.decode()
+    assert status == 0, child.before.decode()
     assert output.read_text() == (
         "basicConstraints = critical, CA:true, pathlen:0\n"
         "keyUsage = critical, keyCertSign, cRLSign\n"
@@ -97,10 +96,9 @@ def openssl(*args: str, check: bool = True) -> tuple[int, str]:
     executable = shutil.which("openssl")
     assert executable is not None
     child = PopenSpawn([executable, *args], encoding="utf-8", timeout=30)
-    child.expect(pexpect.EOF)
+    status = wait_for_child(child, timeout=30, wait_timeout=30)
     output = child.before
     assert isinstance(output, str)
-    status = child.proc.wait(timeout=30)
     if check:
         assert status == 0, output
     return status, output

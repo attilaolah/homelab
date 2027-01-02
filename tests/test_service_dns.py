@@ -11,7 +11,6 @@ import shutil
 import socket
 import struct
 import sys
-import tempfile
 import time
 from pathlib import Path
 lazy from collections.abc import Iterator
@@ -20,43 +19,16 @@ import pexpect
 import pytest
 from pexpect.popen_spawn import PopenSpawn
 
+from tests.test_process_support import nix_eval as _nix_eval
+from tests.test_process_support import wait_for_child
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _wait_for_nix(child: PopenSpawn, timeout: float = 120) -> None:
-    try:
-        child.expect(pexpect.EOF, timeout=timeout)
-        assert child.before is not None
-        assert child.proc.wait(timeout=10) == 0, child.before.decode()
-    finally:
-        if child.proc.poll() is None:
-            child.proc.kill()
-        child.proc.wait()
-
-
-def _nix_eval(*args: str) -> str:
-    nix = shutil.which("nix")
-    assert nix is not None
-    bash = shutil.which("bash")
-    assert bash is not None
-    # PopenSpawn merges stderr into stdout, so keep Nix diagnostics separate.
-    with tempfile.TemporaryDirectory() as directory:
-        output = Path(directory) / "output"
-        child = PopenSpawn(
-            [
-                bash,
-                "-c",
-                'output=$1; shift; exec "$@" > "$output"',
-                "nix-eval",
-                str(output),
-                nix,
-                "eval",
-                *args,
-            ],
-            cwd=str(ROOT),
-        )
-        _wait_for_nix(child)
-        return output.read_text().strip()
+    status = wait_for_child(child, timeout=timeout, wait_timeout=10)
+    assert child.before is not None
+    assert status == 0, child.before.decode()
 
 
 def test_nix_timeout_kills_and_reaps_child() -> None:
