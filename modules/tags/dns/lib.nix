@@ -22,10 +22,15 @@
     address = inventory.lan.vips.${tag};
     names = [(serviceName tag)];
   };
-  single = tag: {
-    address = ip (builtins.head inventory.tags.${tag});
-    names = [(serviceName tag)];
-  };
+  single = tag: let
+    hosts = inventory.tags.${tag} or [];
+  in
+    if hosts == []
+    then throw "DNS singleton service '${tag}' requires at least one tagged host"
+    else {
+      address = ip (builtins.head hosts);
+      names = [(serviceName tag)];
+    };
 in
   builtins.concatLists (
     map (nodes true) numbered

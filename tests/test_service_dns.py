@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import struct
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -20,6 +21,17 @@ import pytest
 from pexpect.popen_spawn import PopenSpawn
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _wait_for_nix(child: PopenSpawn, timeout: float = 120) -> None:
+    try:
+        child.expect(pexpect.EOF, timeout=timeout)
+        assert child.before is not None
+        assert child.proc.wait(timeout=10) == 0, child.before.decode()
+    finally:
+        if child.proc.poll() is None:
+            child.proc.kill()
+        child.proc.wait()
 
 
 def _nix_eval(*args: str) -> str:
@@ -43,10 +55,16 @@ def _nix_eval(*args: str) -> str:
             ],
             cwd=str(ROOT),
         )
-        child.expect(pexpect.EOF, timeout=120)
-        assert child.before is not None
-        assert child.proc.wait(timeout=10) == 0, child.before.decode()
+        _wait_for_nix(child)
         return output.read_text().strip()
+
+
+def test_nix_timeout_kills_and_reaps_child() -> None:
+    """A timed-out subprocess must not outlive the test."""
+    child = PopenSpawn([sys.executable, "-c", "import time; time.sleep(60)"])
+    with pytest.raises(pexpect.TIMEOUT):
+        _wait_for_nix(child, timeout=0.1)
+    assert child.proc.returncode is not None
 
 
 @pytest.fixture(scope="module")
@@ -393,6 +411,22 @@ def test_records_follow_category_order(inventory: dict) -> None:
     assert [entry["names"] for entry in entries] == expected_names
 
 
+@pytest.mark.parametrize("tag", ["garage", "homepage", "pocket_id"])
+def test_singleton_records_reject_empty_tags(tag: str) -> None:
+    """Singleton DNS services require a tagged host with a useful error."""
+    expression = f"""
+      let
+        inventory = import ./inventory/data.nix;
+        tags = inventory.tags // {{ {tag} = []; }};
+      in import ./modules/tags/dns/records.nix (inventory // {{ inherit tags; }})
+    """
+    with pytest.raises(
+        AssertionError,
+        match=f"DNS singleton service '{tag}' requires at least one tagged host",
+    ):
+        _nix_eval("--impure", "--json", "--expr", expression)
+
+
 def test_vrrp_follows_inventory_tag_order() -> None:
     """Keep DNS numbering and VRRP preference aligned when peers are reordered."""
     expression = """
@@ -564,9 +598,7 @@ def dns_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[int]:
         [nix_store, "-r", evaluated["packageDerivation"]],
         cwd=str(ROOT),
     )
-    child.expect(pexpect.EOF, timeout=120)
-    assert child.before is not None
-    assert child.proc.wait(timeout=10) == 0, child.before.decode()
+    _wait_for_nix(child)
     directory = tmp_path_factory.mktemp("coredns")
     zone_path = directory / "service-dns.zone"
     zone_path.write_text(evaluated["zone"])
