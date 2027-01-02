@@ -8,17 +8,21 @@ Resolve that node name to `192.168.1.121` and use the name in the URL so the nod
 The endpoint uses path-style bucket URLs and region `garage`.
 Stunnel forwards the original TCP stream without changing the HTTP Host, path or S3 signature.
 
-Only the `192.168.1.0/24` LAN may reach the listener, and TLS 1.3 requires a client certificate signed by the cluster CA.
-Any valid cluster-CA client certificate is accepted; there is no per-client certificate allowlist or revocation here.
-Clients also need an S3 access key with the appropriate bucket permissions.
-Clients must trust the cluster CA, verify the node hostname and supply their own client certificate and private key; applications without client certificate support need a separately configured local TLS client proxy.
+Only the `192.168.1.0/24` LAN may reach the listener, which uses TLS 1.3 and does not require client certificates.
+Any LAN client can establish a TLS connection, so S3 access depends on the access key and its bucket permissions rather than a client certificate.
+Clients must trust the cluster CA and verify the node hostname.
 The underlying S3 API, RPC and admin API bind to loopback only, so local users can reach them directly; restrict shell access to sida.
 Garage's replication factor is one, which upstream recommends only for test deployments: disk or host failure can lose data and there is no zone resilience, so keep and test independent backups.
 Metadata and objects use `/var/lib/garage` on sida's LUKS-encrypted root filesystem; monitor available disk space.
 
 ## Procedure
 
-Before deploying, ensure the new module files are tracked by Git so the flake includes them, then generate and deploy Clan vars through the normal rollout process.
+Generate and deploy Clan vars through the normal rollout process, then deploy `sida`:
+
+```sh
+task update -- sida
+```
+
 The per-node RPC secret and admin token are encrypted Clan secrets, not Nix store values; before generation, local evaluation can show `/no-such-path` as a placeholder.
 Do not regenerate them casually: preserve the RPC secret and protect the full-access admin token.
 Systemd loads the secrets into private credentials and the service copies them into its private runtime directory with mode `0600` before starting Garage.
@@ -45,7 +49,7 @@ garage key create my-app
 garage bucket allow my-bucket --read --write --key my-app
 ```
 
-Save the displayed access key and secret securely and configure the application for path-style S3, the endpoint and region above, CA validation, and client certificate authentication.
+Save the displayed access key and secret securely and configure the application for path-style S3, the endpoint and region above, and CA and hostname validation.
 
 The Garage package includes the `webadmin` build feature, providing the built-in admin UI on `127.0.0.1:3903`.
 From a trusted workstation, open a dedicated SSH tunnel and visit `http://127.0.0.1:3903` locally:
@@ -60,12 +64,12 @@ Log in using the Clan-managed `garage/admin-token` secret, obtained securely by 
 ## Verification
 
 On sida, check `systemctl status garage garage-tls` and `garage status`.
-From an authorized LAN client, verify an S3 request with its client certificate and valid S3 credentials; also check that connections without a client certificate are rejected.
+From a LAN client, verify an S3 request without a client certificate succeeds with valid S3 credentials and that a request with invalid credentials is rejected.
 Verify that the admin port is not reachable from the LAN and that sources outside the LAN cannot reach port 3900.
 Certificate issuance triggers a stunnel reload, so renewed certificates are used without changing S3 endpoints.
 
 ## Troubleshooting
 
 If Garage is not yet assigned a role, perform the one-time layout procedure above.
-If TLS fails, check the client certificate chain, cluster CA trust, node DNS name, certificate expiry and `journalctl -u garage-tls -u issue-tls-certificate`.
+If TLS fails, check cluster CA trust, node DNS name, certificate expiry and `journalctl -u garage-tls -u issue-tls-certificate`.
 The local admin interface is deliberately not HTTPS on its own and must not be exposed directly to the network.

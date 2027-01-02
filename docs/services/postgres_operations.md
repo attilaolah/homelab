@@ -19,7 +19,7 @@ Related: [PostgreSQL HA architecture](postgres.md), [Rollout conventions](../ope
    ```sh
    clan machines update hoya iris --build-host localhost
    clan ssh iris -c bash -lc 'patronictl list'
-   clan machines update acer --build-host localhost
+   task update -- acer
    clan ssh iris -c etcd-bootstrap-auth
    ```
 

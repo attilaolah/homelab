@@ -1,6 +1,6 @@
 # Pocket ID
 
-Related: [PostgreSQL operations](postgres_operations.md), [Caddy HTTPS](caddy.md), [PKI overview](../pki/overview.md), [Index](../index.md).
+Related: [PostgreSQL operations](postgres_operations.md), [Garage S3](garage.md), [Caddy HTTPS](caddy.md), [PKI overview](../pki/overview.md), [Index](../index.md).
 
 `aloe` runs [Pocket ID](https://pocket-id.org/) (tagged `pocket_id` in `inventory/data.nix`), exposed externally as `https://auth.dorn.haus` through the Caddy VRRP peers (`aria` and `ilex`).
 
@@ -10,9 +10,10 @@ Pocket ID supports native TLS 1.3, but does not natively support mutual TLS clie
 To enforce mTLS on `aloe` without adding a heavy reverse proxy:
 
 1. **`pocket-id-tls.service` (`stunnel`)**: listens on `192.168.1.116:1411` (firewall and systemd `IPAddressAllow` restricted to the `caddy` hosts `aria` and `ilex`), terminates TLS 1.3+ mTLS using `aloe`'s short-lived internal PKI certificate (`/run/pki/tls/tls.{crt,key}`), verifies client certificates against the cluster's cold ML-DSA-65 root CA (`tls-ca`), requires a matching client DNS SAN (`aria.node.dorn.haus` or `ilex.node.dorn.haus`), and forwards plaintext HTTP to `/run/pocket-id/pocket-id.sock`.
-2. **`pocket-id.service`**: listens on the private Unix socket `/run/pocket-id/pocket-id.sock` (`0660 pocket-id:pocket-id`), with uploads stored under `/var/lib/pocket-id` on LUKS2.
+2. **`pocket-id.service`**: listens on the private Unix socket `/run/pocket-id/pocket-id.sock` (`0660 pocket-id:pocket-id`), with uploads in the `pocket-id` Garage bucket.
 
 Pocket ID connects to the writable Patroni leader using its dedicated PostgreSQL database and role, client certificate, password, and hostname verification.
+It accesses Garage directly over HTTPS using the cluster CA and node hostname, with path-style requests in region `garage` and a dedicated S3 key; Garage does not use mTLS.
 
 Certificate issuance and renewal are managed solely by `issue-tls-certificate.service` and `issue-tls-certificate.timer` (every 2 days for 8-day certificates):
 
@@ -66,15 +67,27 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
    To rotate the key later, rerun the same command, commit, redeploy `aloe`, and restart `pocket-id.service` so systemd reloads the updated credential (`clan ssh aloe -c systemctl restart pocket-id.service`).
    Pocket ID downloads `GeoLite2-City.mmdb` asynchronously into `/var/lib/pocket-id/cache` on startup and refreshes it every 14 days.
 
-4. After the database is ready, commit the encrypted variables under `vars/per-machine/aloe/pocket-id/`, `vars/shared/pocket-id-postgres/`, and `vars/shared/maxmind/`.
-5. For a fresh installation, block external access to `auth.dorn.haus` before deploying `aloe` and keep it blocked while the database has no users.
+4. Deploy Garage on `sida` and verify its TLS endpoint as described in [Garage setup](garage.md#procedure) and [verification](garage.md#verification) before deploying `aloe`.
+   Create the `pocket-id` bucket and a dedicated key on `sida`, and grant that key read and write access.
+   Keep both values from `garage key create` private, then import them at the hidden prompts:
+
+   ```sh
+   clan vars generate aloe --generator pocket-id-s3
+   ```
+
+   Enter the access key ID and secret access key at their respective prompts.
+   Both are stored as encrypted Clan secrets and loaded as systemd credentials.
+   To rotate them, create and authorize a new Garage key, rerun the generator with `--regenerate`, commit the encrypted variables, redeploy `aloe`, and restart `pocket-id.service` with `clan ssh aloe -c systemctl restart pocket-id.service` before revoking the old key.
+
+5. After the database and bucket are ready, commit the encrypted variables under `vars/per-machine/aloe/pocket-id/`, `vars/per-machine/aloe/pocket-id-s3/`, `vars/shared/pocket-id-postgres/`, and `vars/shared/maxmind/`.
+6. For a fresh installation, block external access to `auth.dorn.haus` before deploying `aloe` and keep it blocked while the database has no users.
    Do not assume leaving the Caddy peers unchanged blocks an already configured route.
 
    ```sh
-   clan machines update aloe --build-host localhost
+   task update -- aloe
    ```
 
-6. Create the initial admin account directly on `aloe` over its private Unix socket while external access is blocked (as soon as any user exists in the `users` table, `/setup` and `/api/signup/setup` are permanently closed):
+7. Create the initial admin account directly on `aloe` over its private Unix socket while external access is blocked (as soon as any user exists in the `users` table, `/setup` and `/api/signup/setup` are permanently closed):
 
    ```sh
    clan ssh aloe -c bash -c '
@@ -85,14 +98,16 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
    '
    ```
 
-7. Once the initial admin user exists, deploy the Caddy peers and remove the external access block to expose `https://auth.dorn.haus` over mTLS:
+8. Once the initial admin user exists, deploy the Caddy peers and remove the external access block to expose `https://auth.dorn.haus` over mTLS:
 
    ```sh
-   clan machines update aria ilex --build-host localhost
+   task update -- aria ilex
    ```
 
-8. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue the Let's Encrypt certificate via Cloudflare DNS-01.
-9. Generate a one-time login link using the [recovery procedure](#recovery-and-reset), open it in your browser, and enroll the admin passkey.
+   This builds both peers first, then updates them sequentially in the specified order.
+
+9. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue the Let's Encrypt certificate via Cloudflare DNS-01.
+10. Generate a one-time login link using the [recovery procedure](#recovery-and-reset), open it in your browser, and enroll the admin passkey.
 
 ## Verification
 
@@ -109,6 +124,7 @@ curl -fsSI --resolve auth.dorn.haus:443:192.168.1.43 https://auth.dorn.haus/heal
 ```
 
 Expected: HTTP `204`.
+Check that uploading and retrieving an image in Pocket ID succeeds; the S3 backend may not report configuration errors until a file operation.
 
 Verify mTLS enforcement directly from `aria` (should succeed) and from a non-Caddy host or without a client certificate (should fail):
 
@@ -144,5 +160,5 @@ clan ssh aria -c curl -fsS --tlsv1.3 \
   Open the printed `https://auth.dorn.haus/lc/<token>` link in your browser and enroll a passkey.
   Treat the one-hour link as a secret.
 
-- **Database recovery:** restore a tested backup, the corresponding encryption key, and local uploads while the service is stopped.
-  Deleting `/var/lib/pocket-id/data` does not reset the database and would destroy uploads.
+- **Database recovery:** restore a tested database backup, the corresponding encryption key, and the Garage bucket from its tested backup while the service is stopped.
+  Deleting `/var/lib/pocket-id/data` does not reset the database.

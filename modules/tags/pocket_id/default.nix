@@ -31,6 +31,7 @@
   };
   caFile = config.clan.core.vars.generators.${pki.cluster.ca.gen}.files.${pki.cluster.ca.crt};
   maxmindFile = config.clan.core.vars.generators.maxmind.files."license-key";
+  s3Files = config.clan.core.vars.generators.pocket-id-s3.files;
 
   stunnelConf = pkgs.writeText "pocket-id-stunnel.conf" (
     ''
@@ -101,6 +102,32 @@ in {
         '';
       };
 
+      # Garage creates the key pair; import it rather than generating unrelated values.
+      pocket-id-s3 = {
+        prompts = {
+          access-key-id = {
+            type = "hidden";
+            persist = true;
+            description = "Garage access key ID";
+          };
+          secret-key = {
+            type = "hidden";
+            persist = true;
+            description = "Garage secret access key";
+          };
+        };
+        files = {
+          access-key-id = {
+            secret = true;
+            deploy = true;
+          };
+          secret-key = {
+            secret = true;
+            deploy = true;
+          };
+        };
+      };
+
       # Shared MaxMind license key for GeoLite2 City downloads; deployed only to hosts that reference it.
       maxmind = {
         share = true;
@@ -132,6 +159,8 @@ in {
       credentials = {
         ENCRYPTION_KEY = config.clan.core.vars.generators.pocket-id.files."encryption-key".path;
         MAXMIND_LICENSE_KEY = maxmindFile.path;
+        S3_ACCESS_KEY_ID = s3Files.access-key-id.path;
+        S3_SECRET_ACCESS_KEY = s3Files.secret-key.path;
       };
       settings = {
         APP_URL = "https://${common.subdomain}.${domain}";
@@ -141,6 +170,11 @@ in {
         ANALYTICS_DISABLED = true;
         VERSION_CHECK_DISABLED = true;
         DB_CONNECTION_STRING = postgres.uri;
+        FILE_BACKEND = "s3";
+        S3_BUCKET = "pocket-id";
+        S3_REGION = "garage";
+        S3_ENDPOINT = "https://sida.node.dorn.haus:3900";
+        S3_FORCE_PATH_STYLE = true;
       };
     };
 

@@ -42,7 +42,7 @@ Each page starts with a `Related:` line linking neighbouring pages.
 ## Services
 
 - [Caddy HTTPS](services/caddy.md)
-- [Garage S3 storage](services/garage.md): single-node encrypted storage and mTLS.
+- [Garage S3 storage](services/garage.md): single-node encrypted storage and TLS.
 - [Pocket ID](services/pocket_id.md): OIDC provider behind mTLS.
 - [PostgreSQL HA](services/postgres.md): Patroni + etcd architecture.
 - [PostgreSQL operations](services/postgres_operations.md): rollout, verification, switchover.
