@@ -1,24 +1,29 @@
 # Pocket ID
 
-Related: [Caddy HTTPS](caddy.md), [PKI overview](../pki/overview.md), [Index](../index.md).
+Related: [PostgreSQL operations](postgres_operations.md), [Caddy HTTPS](caddy.md), [PKI overview](../pki/overview.md), [Index](../index.md).
 
 `aloe` runs [Pocket ID](https://pocket-id.org/) (tagged `pocket_id` in `inventory/data.nix`), exposed externally as `https://auth.dorn.haus` through the Caddy VRRP peers (`aria` and `ilex`).
 
 ## Architecture
 
-Pocket ID 3.5.0 supports native TLS 1.3, but does not natively support mutual TLS client certificate authentication.
+Pocket ID supports native TLS 1.3, but does not natively support mutual TLS client certificate authentication.
 To enforce mTLS on `aloe` without adding a heavy reverse proxy:
 
 1. **`pocket-id-tls.service` (`stunnel`)**: listens on `192.168.1.116:1411` (firewall and systemd `IPAddressAllow` restricted to the `caddy` hosts `aria` and `ilex`), terminates TLS 1.3+ mTLS using `aloe`'s short-lived internal PKI certificate (`/run/pki/tls/tls.{crt,key}`), verifies client certificates against the cluster's cold ML-DSA-65 root CA (`tls-ca`), requires a matching client DNS SAN (`aria.node.dorn.haus` or `ilex.node.dorn.haus`), and forwards plaintext HTTP to `/run/pocket-id/pocket-id.sock`.
-2. **`pocket-id.service`**: listens on the private Unix socket `/run/pocket-id/pocket-id.sock` (`0660 pocket-id:pocket-id`, SQLite under `/var/lib/pocket-id` on LUKS2).
+2. **`pocket-id.service`**: listens on the private Unix socket `/run/pocket-id/pocket-id.sock` (`0660 pocket-id:pocket-id`), with uploads stored under `/var/lib/pocket-id` on LUKS2.
+
+Pocket ID connects to the writable Patroni leader using its dedicated PostgreSQL database and role, client certificate, password, and hostname verification.
 
 Certificate issuance and renewal are managed solely by `issue-tls-certificate.service` and `issue-tls-certificate.timer` (every 2 days for 8-day certificates):
 
 - On `aloe`, `issue-tls-certificate.service` triggers `systemctl --no-block try-reload-or-restart pocket-id-tls.service` (sending `SIGHUP` to `stunnel` so it loads the renewed certificate).
   If `stunnel` starts before the initial certificate is on disk at boot, systemd retries it every 10 seconds until issuance succeeds.
+  Pocket ID starts with any usable existing certificate even if issuance fails.
+  Successful issuance restarts Pocket ID if it is active or starting, or starts it if it has failed or is inactive; PostgreSQL still verifies the client certificate.
+  During maintenance, stop the issuance timer and do not manually run issuance while Pocket ID must remain stopped.
 - On `aria` and `ilex`, `issue-tls-certificate.service` reloads `caddy.service` via its local Unix admin socket (`/run/caddy/admin.sock`) without dropping keepalived/VRRP when Caddy is active, or clears a failed state and starts `caddy.service` and `keepalived.service` if Caddy previously failed waiting for its initial certificate.
 
-## Initial rollout
+## Procedure
 
 1. Generate `aloe`'s per-machine encryption key (encrypted to `aloe` and the operator admin key via Clan SOPS):
 
@@ -26,7 +31,32 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
    clan vars generate aloe --generator pocket-id
    ```
 
-2. Store the MaxMind license key for GeoLite2 City lookups (enter it at the hidden prompt):
+2. Generate the PostgreSQL password and retrieve it in a private terminal:
+
+   ```sh
+   clan vars generate aloe --generator pocket-id-postgres
+   clan vars get aloe pocket-id-postgres/password
+   ```
+
+   Find the current leader using [PostgreSQL verification](postgres_operations.md#verification), then connect to its inventory IP:
+
+   ```sh
+   ssh -t root@<leader-ip> psql -X -U postgres -d postgres
+   ```
+
+   In `psql`, create the role, set its password using the generated value at both prompts, and create its database:
+
+   ```sql
+   CREATE ROLE pocket_id LOGIN;
+   \password pocket_id
+   CREATE DATABASE pocket_id OWNER pocket_id;
+   ```
+
+   Keep the displayed password private and clear it from the terminal afterward.
+   Do not regenerate it without coordinating a database password change and redeployment.
+   If provisioning is interrupted, inspect the role and database before retrying.
+
+3. Store the MaxMind license key for GeoLite2 City lookups (enter it at the hidden prompt):
 
    ```sh
    clan vars generate aloe --generator maxmind --regenerate
@@ -36,14 +66,15 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
    To rotate the key later, rerun the same command, commit, redeploy `aloe`, and restart `pocket-id.service` so systemd reloads the updated credential (`clan ssh aloe -c systemctl restart pocket-id.service`).
    Pocket ID downloads `GeoLite2-City.mmdb` asynchronously into `/var/lib/pocket-id/cache` on startup and refreshes it every 14 days.
 
-3. Commit the generated encrypted variables under `vars/per-machine/aloe/pocket-id/` and `vars/shared/maxmind/`.
-4. Deploy **only** `aloe` first, before updating the Caddy peers, so `auth.dorn.haus` is not yet exposed externally while the database has no users:
+4. After the database is ready, commit the encrypted variables under `vars/per-machine/aloe/pocket-id/`, `vars/shared/pocket-id-postgres/`, and `vars/shared/maxmind/`.
+5. For a fresh installation, block external access to `auth.dorn.haus` before deploying `aloe` and keep it blocked while the database has no users.
+   Do not assume leaving the Caddy peers unchanged blocks an already configured route.
 
    ```sh
    clan machines update aloe --build-host localhost
    ```
 
-5. Create the initial admin account directly on `aloe` over its private Unix socket while Caddy does not yet expose Pocket ID (as soon as any user exists in the `users` table, `/setup` and `/api/signup/setup` are permanently closed):
+6. Create the initial admin account directly on `aloe` over its private Unix socket while external access is blocked (as soon as any user exists in the `users` table, `/setup` and `/api/signup/setup` are permanently closed):
 
    ```sh
    clan ssh aloe -c bash -c '
@@ -54,27 +85,14 @@ Certificate issuance and renewal are managed solely by `issue-tls-certificate.se
    '
    ```
 
-6. Once the initial admin user exists, deploy the Caddy peers to expose `https://auth.dorn.haus` over mTLS:
+7. Once the initial admin user exists, deploy the Caddy peers and remove the external access block to expose `https://auth.dorn.haus` over mTLS:
 
    ```sh
    clan machines update aria ilex --build-host localhost
    ```
 
-7. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue the Let's Encrypt certificate via Cloudflare DNS-01.
-
-8. Generate a 1-hour one-time login link on `aloe` and open the printed `https://auth.dorn.haus/lc/<token>` URL in your browser to enroll your admin passkey(s):
-
-   ```sh
-   clan ssh aloe -c bash -c '
-     systemd-run --pipe --wait --quiet \
-       -p User=pocket-id -p Group=pocket-id \
-       -p WorkingDirectory=/var/lib/pocket-id \
-       -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/vars/per-machine/aloe/pocket-id/encryption-key \
-       -E PATH=/run/current-system/sw/bin \
-       -E APP_URL=https://auth.dorn.haus \
-       /run/current-system/sw/bin/bash -c "export ENCRYPTION_KEY=\"\$(systemd-creds cat ENCRYPTION_KEY_FILE)\"; exec /run/current-system/sw/bin/pocket-id one-time-access-token <user>"
-   '
-   ```
+8. Ensure DNS for `auth.dorn.haus` points to the Caddy VIP (`192.168.1.43`, or the public IPv6/Cloudflare edge routing to it) and wait for Caddy to issue the Let's Encrypt certificate via Cloudflare DNS-01.
+9. Generate a one-time login link using the [recovery procedure](#recovery-and-reset), open it in your browser, and enroll the admin passkey.
 
 ## Verification
 
@@ -104,9 +122,27 @@ clan ssh aria -c curl -fsS --tlsv1.3 \
 
 ## Recovery and reset
 
-- **Lost passkeys:** reuse the transient-service `/run/current-system/sw/bin/pocket-id one-time-access-token <user>` command from step 8 above to mint a 1-hour login link (`https://auth.dorn.haus/lc/<token>`) with passkey enrollment enabled.
-- **Reset to a blank database:** block external traffic first, then stop `pocket-id.service` on `aloe`, remove `/var/lib/pocket-id/data` (keeping `/var/lib/pocket-id/cache` avoids re-downloading `GeoLite2-City.mmdb`), and start it again:
+- **Lost passkeys:** with `pocket-id.service` running, use its generated environment file and private PostgreSQL passfile to mint a login link with passkey enrollment enabled.
+  This avoids placing the encryption key or database password in the command line.
+  Run on `aloe`, replacing `<user>`:
 
   ```sh
-  clan ssh aloe -c bash -c 'systemctl stop pocket-id.service && rm -rf /var/lib/pocket-id/data && systemctl start pocket-id.service'
+  clan ssh aloe -c bash -c '
+    set -eu
+    systemctl is-active --quiet pocket-id.service
+    envfile=$(systemctl show pocket-id.service -p EnvironmentFiles --value | sed -n "s/.*\(\/nix\/store\/[^ ]*-pocket-id-env-vars\).*/\1/p")
+    test -n "$envfile" && test -r "$envfile"
+    systemd-run --pipe --wait --quiet \
+      -p User=pocket-id -p Group=pocket-id -p SupplementaryGroups=tls \
+      -p WorkingDirectory=/var/lib/pocket-id -p "EnvironmentFile=$envfile" \
+      -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/vars/per-machine/aloe/pocket-id/encryption-key \
+      -E PATH=/run/current-system/sw/bin -E PGPASSFILE=/run/pocket-id-db/pgpass \
+      /run/current-system/sw/bin/bash -c "export ENCRYPTION_KEY=\"\$(systemd-creds cat ENCRYPTION_KEY_FILE)\"; exec /run/current-system/sw/bin/pocket-id one-time-access-token <user>"
+  '
   ```
+
+  Open the printed `https://auth.dorn.haus/lc/<token>` link in your browser and enroll a passkey.
+  Treat the one-hour link as a secret.
+
+- **Database recovery:** restore a tested backup, the corresponding encryption key, and local uploads while the service is stopped.
+  Deleting `/var/lib/pocket-id/data` does not reset the database and would destroy uploads.

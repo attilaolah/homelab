@@ -47,7 +47,7 @@ garage bucket allow my-bucket --read --write --key my-app
 
 Save the displayed access key and secret securely and configure the application for path-style S3, the endpoint and region above, CA validation, and client certificate authentication.
 
-The pinned Garage package is 2.6.0 with the `webadmin` build feature, providing the built-in admin UI on `127.0.0.1:3903`.
+The Garage package includes the `webadmin` build feature, providing the built-in admin UI on `127.0.0.1:3903`.
 From a trusted workstation, open a dedicated SSH tunnel and visit `http://127.0.0.1:3903` locally:
 
 ```sh
